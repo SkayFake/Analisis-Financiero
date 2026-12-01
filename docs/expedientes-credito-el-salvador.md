@@ -13,15 +13,19 @@ Antes de comercializar deben verificarse, según la actividad y el tipo de prove
 | Apartado | Política inicial para aprobación | Alternativas y documentos opcionales |
 |---|---|---|
 | Cliente natural | DUI de ambos lados, domicilio, evidencia de ingresos | DUI en un PDF/imagen o frente y reverso separados. Ingresos: constancia salarial/pensión, boletas, estado de cuenta, renta o estados financieros. NIT si corresponde, referencias y autorizaciones pertinentes como documentos adicionales. |
-| Cliente jurídico | DUI del representante registrado, NIT de sociedad, constitución/personería, credencial/poder de representación, domicilio y estados financieros | NRC cuando corresponda y referencias comerciales. El DUI de la sociedad no se exige: la identidad personal corresponde al representante. |
+| Solicitud nueva de cliente jurídico | Estado de resultados en PDF, adjunto a esa solicitud | El expediente conserva la revisión y las versiones del PDF. Las solicitudes anteriores conservan su política registrada. |
 | Cada crédito | Solicitud y contrato firmados correspondientes a esa operación | Autorización de consulta crediticia o constancia de información/consentimiento cuando corresponda. No se realizan consultas externas. |
 | Cada fiador registrado | DUI de ambos lados, domicilio, evidencia de ingresos y fianza firmada para ese crédito | NIT si corresponde. Nombre, dirección, teléfono de El Salvador e ingresos/egresos completos. La política interna exige ingresos mayores a egresos; no se presenta como un umbral legal de solvencia. |
 
-No se exige un fiador en todos los créditos: lo determina la condición seleccionada. Si se registra voluntariamente uno, debe completarse su expediente antes de aprobar. Los clientes naturales que usen NIT homologado no necesitan inventar un NIT de 14 dígitos; se conserva la validación existente. Adjuntar un comprobante no modifica automáticamente los datos de la ficha ni acredita autenticidad.
+Para personas naturales, la condición seleccionada determina si el fiador es obligatorio. Si se registra voluntariamente uno, debe completarse su expediente antes de aprobar. Las solicitudes nuevas de personas jurídicas solo requieren el PDF y conservan el flujo de aprobación o rechazo. Adjuntar un comprobante conserva los datos de la ficha y registra el archivo como pendiente de revisión.
 
 La política está en `config/expedientes.php`: catálogo, alternativas y requisitos por ámbito. Cada solicitud nueva conserva una copia de los requisitos, de modo que cambiar la configuración no altera silenciosamente sus condiciones. Si cambia el tipo natural/jurídico del cliente, debe registrarse una nueva solicitud con la política correspondiente. No hay excepciones documentales por un simple checkbox ni parámetros HTTP para desactivar el control.
 
 ## Uso
+
+En una solicitud jurídica nueva, adjunte el PDF al crear el crédito manualmente o al registrar la venta al crédito desde Punto de Venta. Se requiere permiso de carga documental. El revisor abre **Expediente documental** desde el crédito y registra su revisión. Si es necesario corregir el PDF, puede cargar una versión nueva desde el expediente e indicar el motivo.
+
+Para personas naturales, siga estos pasos.
 
 1. Registrar o completar la ficha del cliente, incluyendo el representante legal si es sociedad.
 2. En la ficha, abrir **Expediente documental** y presentar comprobantes del cliente. Pueden utilizarse en varias solicitudes del mismo cliente mientras sean aceptables.

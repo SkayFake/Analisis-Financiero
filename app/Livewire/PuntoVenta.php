@@ -11,6 +11,7 @@ use App\Models\Producto;
 use App\Models\Vendedor;
 use App\Models\Venta;
 use App\Services\FacturacionService;
+use App\Services\ExpedienteService;
 use App\Support\ReglasFormulario;
 use Exception;
 use Illuminate\Support\Facades\Auth;
@@ -18,10 +19,14 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 class PuntoVenta extends Component
 {
     use NormalizaDatosSalvador;
+    use WithFileUploads;
+
+    public $estado_resultados_pdf;
 
     // Cart Data
     public $detalles = [];
@@ -103,6 +108,14 @@ class PuntoVenta extends Component
         $this->validateOnly('cliente_id', ['cliente_id' => 'nullable|integer|exists:clientes,id']);
         $vendedor = $value ? Cliente::find($value)?->vendedor : null;
         $this->vendedor_id = $vendedor?->activo ? $vendedor->id : '';
+        $this->reset(['estado_resultados_pdf', 'fiador_nombre', 'fiador_dui', 'fiador_telefono', 'fiador_direccion']);
+        $this->resetValidation('estado_resultados_pdf');
+    }
+
+    public function updatedCondicionOperacion(): void
+    {
+        $this->reset('estado_resultados_pdf');
+        $this->resetValidation('estado_resultados_pdf');
     }
 
     public function updatedSearchProducto(): void
@@ -280,6 +293,7 @@ class PuntoVenta extends Component
             $rules['condicion_credito_id'] = 'required|exists:condiciones_credito,id';
             $rules['numero_cuotas'] = 'required|integer|min:1|max:120';
             $rules['fecha_primera_cuota'] = 'required|date_format:Y-m-d|after_or_equal:today';
+            $rules['estado_resultados_pdf'] = 'nullable|file|max:'.config('expedientes.max_kb');
 
             $messages['condicion_credito_id.required'] = 'Seleccione una condición de crédito para la venta al crédito.';
             $messages['numero_cuotas.required'] = 'Indique el número de cuotas para el crédito.';
@@ -323,6 +337,7 @@ class PuntoVenta extends Component
                     'fecha_primera_cuota' => $this->fecha_primera_cuota,
                     'dui_verificado' => (bool) $this->dui_verificado,
                     'referencia_verificada' => (bool) $this->referencia_verificada,
+                    'estado_resultados_pdf' => $this->estado_resultados_pdf,
                 ];
 
                 if (! empty($this->fiador_nombre)) {
@@ -383,6 +398,7 @@ class PuntoVenta extends Component
             'docsTransmitidos' => $docsTransmitidos,
             'docsLocales' => $docsLocales,
             'clienteSeleccionado' => $clienteSeleccionado,
+            'soloEstadoResultados' => app(ExpedienteService::class)->requiereEstadoResultados($clienteSeleccionado),
             'vendedores' => Vendedor::activos()->orderBy('nombre')->get(),
             'condiciones' => $this->condicionesCredito,
             'condicionSeleccionada' => $this->condicionSeleccionada,

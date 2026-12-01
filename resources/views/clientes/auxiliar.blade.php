@@ -31,14 +31,15 @@
     {{-- Resumen de Saldos del Auxiliar --}}
     @php
         $totalCargos = $auxiliar->sum('cargo');
-        $totalAbonos = $auxiliar->sum('abono');
-        $saldoFinal = $totalCargos - $totalAbonos;
+        $totalAbonos = $auxiliar->where('tipo', 'PAGO_RECIBO')->sum('abono');
+        $totalCesiones = $auxiliar->where('tipo', 'CESION_CARTERA')->sum('abono');
+        $saldoFinal = $auxiliar->last()['saldo_acumulado'] ?? 0;
     @endphp
 
     <div class="grid-stats" style="margin-bottom: 1.5rem;">
         <div class="stat-card" style="--stat-color: var(--primary-600); --stat-bg: var(--primary-50);">
             <div class="stat-card-top">
-                <div class="stat-card-label">Total Cargos (Ventas a Crédito)</div>
+                <div class="stat-card-label">Total cargos de cartera</div>
                 <div class="stat-card-icon">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
@@ -60,6 +61,9 @@
             </div>
             <div class="stat-card-value" style="color: var(--success-600);">${{ number_format($totalAbonos, 2) }}</div>
             <div class="stat-card-change up">Recuperación efectiva</div>
+            @if($totalCesiones > 0)
+                <small>Bajas por cesión: ${{ number_format($totalCesiones, 2) }}</small>
+            @endif
         </div>
 
         <div class="stat-card" style="--stat-color: var(--{{ $saldoFinal > 0 ? 'warning' : 'neutral' }}-600); --stat-bg: var(--{{ $saldoFinal > 0 ? 'warning' : 'neutral' }}-50);">
@@ -82,9 +86,9 @@
     <div class="card">
         <div class="card-header">
             <div>
-                <h3 class="card-title">Libro Auxiliar Cronológico de Ventas y Pagos</h3>
+                <h3 class="card-title">Libro auxiliar cronológico de cartera</h3>
                 <p style="font-size: 0.8125rem; color: var(--neutral-500); margin-top: 0.2rem;">
-                    Registro de movimientos, ventas, intereses devengados y aplicaciones de pago con saldo progresivo.
+                    Ventas, cargos financieros, pagos y bajas de cartera con saldo progresivo.
                 </p>
             </div>
             <span style="font-size: 0.8125rem; color: var(--neutral-500);">
@@ -117,6 +121,7 @@
                                             'VENTA_CREDITO' => 'info',
                                             'INTERES_CARGO' => 'warning',
                                             'PAGO_RECIBO'   => 'success',
+                                            'CESION_CARTERA' => 'info',
                                             default         => 'neutral',
                                         };
                                     @endphp

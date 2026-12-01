@@ -39,13 +39,13 @@ class CobranzaNotificacionService
 
         if ($criterio === 'vencidos') {
             $query->whereHas('creditos', function ($q) {
-                $q->where('estado', 'vencido')->orWhere('dias_mora', '>', 0);
+                $q->whereIn('estado', ['vigente', 'vencido', 'incobrable'])
+                    ->where(fn ($q) => $q->where('estado', 'vencido')->orWhere('dias_mora', '>', 0));
             });
         } elseif ($criterio === 'por_vencer') {
-            $query->whereHas('creditos.cuotas', function ($q) {
-                $q->whereIn('estado', ['pendiente', 'parcial'])
-                  ->whereBetween('fecha_vencimiento', [today()->toDateString(), today()->addDays(7)->toDateString()]);
-            });
+            $query->whereHas('creditos', fn ($q) => $q->whereIn('estado', ['vigente', 'vencido', 'incobrable'])
+                ->whereHas('cuotas', fn ($q) => $q->whereIn('estado', ['pendiente', 'parcial'])
+                    ->whereBetween('fecha_vencimiento', [today()->toDateString(), today()->addDays(7)->toDateString()])));
         } elseif ($criterio === 'pendientes') {
             $query->whereHas('creditos', function ($q) {
                 $q->whereIn('estado', ['vigente', 'vencido'])
@@ -89,6 +89,11 @@ class CobranzaNotificacionService
         $cliente = Cliente::findOrFail($validated['cliente_id']);
         $credito = ! empty($validated['credito_id']) ? Credito::find($validated['credito_id']) : null;
         $pago = ! empty($validated['pago_id']) ? Pago::find($validated['pago_id']) : null;
+
+        if (($credito?->estado === 'cedido' || $pago?->credito?->estado === 'cedido')
+            && ($validated['tipo_notificacion'] !== 'pago_realizado' || ! empty($validated['etapa_secuencia']))) {
+            throw new InvalidArgumentException('La gestión interna terminó con la venta del crédito.');
+        }
 
         $estadoEnvio = 'enviado';
 

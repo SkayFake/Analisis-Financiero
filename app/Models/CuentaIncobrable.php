@@ -32,4 +32,15 @@ class CuentaIncobrable extends Model
     {
         return $this->belongsTo(User::class, 'reactivado_por');
     }
+
+    public function cesionDefinitiva()
+    {
+        return $this->hasOne(OperacionCarteraDetalle::class, 'cuenta_id')->where('venta', true);
+    }
+
+    public function gestionExterna()
+    {
+        return $this->hasOne(OperacionCarteraDetalle::class, 'cuenta_id')->where('venta', false)
+            ->whereHas('operacion', fn ($q) => $q->whereDoesntHave('cierre'));
+    }
 }

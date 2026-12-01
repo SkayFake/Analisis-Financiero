@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\ClienteController;
+use App\Http\Controllers\CesionCarteraController;
 use App\Http\Controllers\CobroController;
 use App\Http\Controllers\CreditoController;
 use App\Http\Controllers\DashboardController;
@@ -71,6 +72,11 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/creditos/{credito}/rechazar', [CreditoController::class, 'rechazar'])->name('creditos.rechazar');
 
     Route::get('/incobrables', [IncobrableController::class, 'index'])->name('incobrables.index');
+    Route::get('/incobrables/cesiones', [CesionCarteraController::class, 'index'])->name('incobrables.cesiones.index');
+    Route::get('/incobrables/cesiones/crear', [CesionCarteraController::class, 'create'])->name('incobrables.cesiones.create');
+    Route::post('/incobrables/cesiones', [CesionCarteraController::class, 'store'])->name('incobrables.cesiones.store');
+    Route::get('/incobrables/cesiones/{operacion}', [CesionCarteraController::class, 'show'])->name('incobrables.cesiones.show');
+    Route::post('/incobrables/cesiones/{operacion}/finalizar', [CesionCarteraController::class, 'finalizar'])->name('incobrables.cesiones.finalizar');
     Route::post('/creditos/{credito}/incobrable', [IncobrableController::class, 'store'])->name('creditos.incobrable');
     Route::post('/creditos/{credito}/reactivar', [IncobrableController::class, 'reactivar'])->name('creditos.reactivar');
 

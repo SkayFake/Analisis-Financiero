@@ -28,35 +28,13 @@
     </div>
 
     {{-- Notificaciones / Alertas --}}
-    @if($errors->any())
-        <div class="alert alert-danger" role="alert">
-            <strong>Revise los datos de la venta:</strong>
-            <ul>
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
+    <x-errores-validacion titulo="Revise los datos de la venta" />
     @if(session('error'))
-        <div class="alert alert-danger" style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.5rem; background: var(--danger-50); border: 1px solid var(--danger-200); color: var(--danger-700); padding: 1rem 1.25rem; border-radius: var(--radius-md);">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="12" y1="8" x2="12" y2="12"></line>
-                <line x1="12" y1="16" x2="12.01" y2="16"></line>
-            </svg>
-            <div><strong>Error en la operación:</strong> {{ session('error') }}</div>
-        </div>
+        <x-alerta-flash tipo="danger">{{ session('error') }}</x-alerta-flash>
     @endif
 
     @if(session('success'))
-        <div class="alert alert-success" style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.5rem; background: var(--success-50); border: 1px solid var(--success-200); color: var(--success-700); padding: 1rem 1.25rem; border-radius: var(--radius-md);">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                <polyline points="22 4 12 14.01 9 11.01"></polyline>
-            </svg>
-            <div>{{ session('success') }}</div>
-        </div>
+        <x-alerta-flash>{{ session('success') }}</x-alerta-flash>
     @endif
 
     {{-- KPIs Estadísticas del Día --}}
@@ -443,9 +421,13 @@
                             </div>
                             <div style="border-top: 1px dashed var(--neutral-200); margin-top: 0.4rem; padding-top: 0.4rem;">
                                 <strong>Requisitos:</strong>
+                                @if($soloEstadoResultados)
+                                    <span class="badge badge-info">Estado de resultados (PDF)</span>
+                                @else
                                 @if($condicionSeleccionada->requiere_dui) <span class="badge badge-warning" style="font-size: 0.65rem;">DUI Requerido</span> @endif
                                 @if($condicionSeleccionada->requiere_fiador) <span class="badge badge-danger" style="font-size: 0.65rem;">Fiador Requerido</span> @endif
                                 @if(!$condicionSeleccionada->requiere_dui && !$condicionSeleccionada->requiere_fiador) <span class="badge badge-success" style="font-size: 0.65rem;">Sin requisitos adicionales</span> @endif
+                                @endif
                             </div>
                         </div>
                     @endif
@@ -463,6 +445,11 @@
                         </div>
                     </div>
 
+                    @if($soloEstadoResultados)
+                        <div wire:key="estado-resultados-{{ $clienteSeleccionado->id }}">
+                            <x-estado-resultados-pdf id="pos-estado-resultados" livewire />
+                        </div>
+                    @else
                     @if(config('expedientes.exigir_creditos_nuevos'))
                         <p style="font-size:.8rem;margin:.75rem 0;">El crédito quedará pendiente. Complete y revise el expediente documental del cliente, del crédito y de cada fiador desde la ficha del crédito.</p>
                     @endif
@@ -495,6 +482,7 @@
                                 <input type="text" wire:model.live="fiador_direccion" class="form-input" placeholder="Dirección del fiador" style="font-size: 0.8125rem; padding: 0.3rem 0.5rem;" maxlength="250">
                             </div>
                         </div>
+                    @endif
                     @endif
                 </div>
                 @endif
@@ -594,6 +582,7 @@
                             class="btn btn-primary" 
                             style="width: 100%; height: 48px; padding: 0 1.25rem; font-size: 0.95rem; font-weight: 600; border-radius: var(--radius-md); box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35); position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; {{ $disabledBtn ? 'opacity: 0.5; cursor: not-allowed;' : '' }}" 
                             wire:loading.attr="disabled"
+                            wire:target="facturar,estado_resultados_pdf"
                             @if($disabledBtn) disabled @endif>
                         
                         <span wire:loading.remove wire:target="facturar" style="display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; white-space: nowrap;">

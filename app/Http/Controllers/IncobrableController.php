@@ -16,14 +16,19 @@ class IncobrableController extends Controller
         Gate::authorize('viewIncobrables', Credito::class);
         $datos = $request->validate([
             'buscar' => 'nullable|string|max:150',
-            'estado' => 'nullable|string|in:abiertas,reactivadas,todas',
+            'estado' => 'nullable|string|in:abiertas,reactivadas,cedidas,gestion_externa,todas',
         ]);
-        $query = CuentaIncobrable::with(['credito.cliente' => fn ($q) => $q->withTrashed(), 'declaradoPor', 'reactivadoPor']);
+        $query = CuentaIncobrable::with(['credito.cliente' => fn ($q) => $q->withTrashed(), 'declaradoPor',
+            'reactivadoPor', 'cesionDefinitiva', 'gestionExterna']);
         $estado = $datos['estado'] ?? 'abiertas';
         if ($estado === 'abiertas') {
             $query->where('abierta', true);
         } elseif ($estado === 'reactivadas') {
-            $query->whereNull('abierta');
+            $query->whereNull('abierta')->whereDoesntHave('cesionDefinitiva');
+        } elseif ($estado === 'cedidas') {
+            $query->whereHas('cesionDefinitiva');
+        } elseif ($estado === 'gestion_externa') {
+            $query->where('abierta', true)->whereHas('gestionExterna');
         }
         if (! empty($datos['buscar'])) {
             $buscar = $datos['buscar'];

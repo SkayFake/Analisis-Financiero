@@ -107,6 +107,9 @@ class IncobrableService
             if (! $registro) {
                 throw new InvalidArgumentException('No existe un registro abierto en la cartera; debe conciliar el historial antes de reactivar.');
             }
+            if ($registro->gestionExterna()->exists()) {
+                throw new InvalidArgumentException('Finalice el encargo externo antes de reactivar el cobro interno.');
+            }
             $vencido = $cuotas->contains(fn ($cuota) => $cuota->saldo_por_pagar > 0
                 && $cuota->fecha_vencimiento->lt(today()));
             $registro->update([

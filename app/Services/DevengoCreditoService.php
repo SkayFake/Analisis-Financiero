@@ -14,6 +14,10 @@ class DevengoCreditoService
     {
         return DB::transaction(function () use ($credito, $fecha) {
             $credito = Credito::whereKey($credito->id)->lockForUpdate()->firstOrFail();
+            if ($credito->estado === 'cedido') {
+                throw new InvalidArgumentException('El devengo terminó con la venta del crédito.');
+            }
+
             $corte = Carbon::parse($fecha ?? today()->toDateString())->startOfDay();
             $inicio = ($credito->fecha_aprobacion ?? $credito->fecha_solicitud)->copy()->startOfDay();
             if ($corte->lt($inicio) || $corte->gt(today())) {

@@ -3,15 +3,22 @@
 namespace Tests\Feature;
 
 use App\Models\Cliente;
+use App\Models\Bodega;
 use App\Models\CondicionCredito;
 use App\Models\Credito;
 use App\Models\ExpedienteDocumento;
 use App\Models\ExpedienteEvento;
 use App\Models\Fiador;
+use App\Models\Producto;
+use App\Models\UnidadMedida;
 use App\Models\User;
+use App\Models\Vendedor;
 use App\Models\Venta;
+use App\Livewire\PuntoVenta;
 use App\Services\CreditoService;
 use App\Services\ExpedienteService;
+use App\Services\InventarioService;
+use App\Services\VendedorService;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -21,6 +28,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\PermissionRegistrar;
@@ -46,7 +54,7 @@ class ExpedientesTest extends TestCase
         Http::preventStrayRequests();
         Queue::fake();
         app(PermissionRegistrar::class)->forgetCachedPermissions();
-        $this->admin = $this->usuario(['expedientes.view', 'expedientes.upload', 'expedientes.review', 'expedientes.manage', 'creditos.view', 'creditos.approve']);
+        $this->admin = $this->usuario(['expedientes.view', 'expedientes.upload', 'expedientes.review', 'expedientes.manage', 'creditos.view', 'creditos.approve', 'creditos.create']);
         $this->cliente = Cliente::create(['codigo' => 'DOC-CLI', 'nombre' => 'Cliente sintético', 'tipo' => 'natural', 'dui' => '01234567-8', 'nit' => '01234567-8', 'activo' => true]);
         $this->servicio = app(ExpedienteService::class);
         $this->actingAs($this->admin);
@@ -66,13 +74,30 @@ class ExpedientesTest extends TestCase
     private function credito(bool $fiador = false, ?Cliente $cliente = null, array $extras = []): Credito
     {
         $cliente ??= $this->cliente;
+        [$venta, $datos] = $this->solicitud($cliente, $fiador);
+
+        return app(CreditoService::class)->crearCreditoDesdeVenta($venta, array_replace($datos, $extras));
+    }
+
+    private function solicitud(Cliente $cliente, bool $fiador = true): array
+    {
         $condicion = CondicionCredito::create(['nombre' => 'Condición expediente', 'activa' => true, 'requiere_dui' => true, 'requiere_fiador' => $fiador,
             'frecuencia_pago' => 'mensual', 'plazo_maximo_cuotas' => 12, 'compras_minimas_cliente_frecuente' => 0, 'monto_auto_aprobado' => 10000, 'tasa_interes_anual' => 0]);
         $venta = Venta::create(['cliente_id' => $cliente->id, 'codigo_generacion' => Str::uuid(), 'numero_control' => 'DOC-'.Str::random(12), 'tipo_documento' => 'TL',
             'estado_dte' => 'local', 'fecha_emision' => today(), 'hora_emision' => '12:00:00', 'condicion_operacion' => '2', 'total_pagar' => 300]);
 
-        return app(CreditoService::class)->crearCreditoDesdeVenta($venta, array_merge(['condicion_credito_id' => $condicion->id, 'numero_cuotas' => 3,
-            'fecha_primera_cuota' => today()->addMonth()->toDateString(), 'dui_verificado' => true], $extras));
+        return [$venta, ['condicion_credito_id' => $condicion->id, 'numero_cuotas' => 3,
+            'fecha_primera_cuota' => today()->addMonth()->toDateString(), 'dui_verificado' => true]];
+    }
+
+    private function empresa(): Cliente
+    {
+        return Cliente::create(['codigo' => 'DOC-EMP', 'nombre' => 'Empresa sintética', 'tipo' => 'juridica', 'activo' => true]);
+    }
+
+    private function pdf(): UploadedFile
+    {
+        return UploadedFile::fake()->createWithContent('resultados.pdf', self::PDF);
     }
 
     private function documento(string $categoria = 'dui_completo', ?Credito $credito = null, ?Fiador $fiador = null, array $datos = []): ExpedienteDocumento
@@ -301,6 +326,7 @@ class ExpedientesTest extends TestCase
     public function test_documentos_del_contrato_no_se_reutilizan_en_otro_credito(): void
     {
         $uno = $this->credito();
+        app(CreditoService::class)->rechazarCredito($uno, 'Solicitud anterior cerrada para la prueba.', $this->admin->id);
         $dos = $this->credito();
         $this->completar($uno);
         $this->assertSame([], $this->servicio->faltantes($uno));
@@ -334,8 +360,9 @@ class ExpedientesTest extends TestCase
     public function test_fiador_de_otro_credito_no_admite_carga_con_padre_falso(): void
     {
         $uno = $this->credito();
-        $dos = $this->credito();
         $f = $this->servicio->guardarFiador($uno, null, $this->datosFiador(), $this->admin);
+        app(CreditoService::class)->rechazarCredito($uno, 'Solicitud anterior cerrada para la prueba.', $this->admin->id);
+        $dos = $this->credito();
         $this->post(route('expedientes.fiador.subir', [$dos, $f]), ['categoria' => 'dui_completo', 'archivo' => UploadedFile::fake()->createWithContent('dui.pdf', self::PDF)])->assertNotFound();
         $this->assertDatabaseCount('expediente_documentos', 0);
     }
@@ -351,11 +378,18 @@ class ExpedientesTest extends TestCase
         $this->assertSame($this->cliente->id, $this->cliente->fiadores()->first()->cliente->id);
     }
 
-    public function test_persona_juridica_usa_dui_del_representante_y_requiere_personeria(): void
+    public function test_politica_juridica_anterior_conserva_sus_requisitos(): void
     {
+        $credito = $this->credito();
         $this->cliente->update(['tipo' => 'juridica', 'dui' => null, 'nit' => '0614-010101-101-0']);
         $this->cliente->datosJuridicos()->create(['representante_legal' => 'Representante sintético', 'dui_representante' => '01234567-8']);
-        $credito = $this->credito();
+        $politica = $credito->requisitos_expediente;
+        $politica['tipo_cliente'] = 'juridica';
+        foreach (['nit', 'personeria', 'representacion', 'financieros'] as $grupo) {
+            $politica['cliente'][$grupo] = config("expedientes.grupos.$grupo");
+        }
+        $credito->update(['requisitos_expediente' => $politica]);
+        $credito->refresh();
         foreach (['dui_completo', 'nit', 'constitucion', 'representacion', 'domicilio', 'estados_financieros'] as $categoria) {
             $this->validar($this->documento($categoria));
         }
@@ -366,6 +400,200 @@ class ExpedientesTest extends TestCase
         $this->assertTrue(app(CreditoService::class)->cumpleRequisitosAprobacion($credito));
         app(CreditoService::class)->aprobarCredito($credito, 'Representación y solvencia de la sociedad revisadas.', $this->admin->id);
         $this->assertSame('vigente', $credito->fresh()->estado);
+    }
+
+    public function test_solicitud_juridica_manual_solo_pide_pdf_y_sigue_aprobacion_y_pago(): void
+    {
+        $empresa = $this->empresa();
+        [$venta, $datos] = $this->solicitud($empresa);
+        $vendedor = Vendedor::create(['codigo' => 'EMP-01', 'nombre' => 'Vendedor de prueba', 'activo' => true]);
+        $datos += ['venta_id' => $venta->id, 'vendedor_id' => $vendedor->id];
+        $formulario = route('creditos.create', ['venta_id' => $venta->id]);
+        $this->get($formulario)->assertOk()->assertSee('credito-estado-resultados');
+        $this->from($formulario)->post(route('creditos.store'), $datos)->assertSessionHasErrors('estado_resultados_pdf');
+        $this->assertDatabaseCount('creditos', 0);
+        $this->post(route('creditos.store'), $datos + ['estado_resultados_pdf' => $this->pdf()])->assertSessionHasNoErrors();
+
+        $credito = $venta->credito()->firstOrFail();
+        $doc = ExpedienteDocumento::where('credito_id', $credito->id)->sole();
+        $this->assertSame('pendiente_aprobacion', $credito->estado);
+        $this->assertSame('pendiente', $doc->estado);
+        $this->assertSame('estado_resultados', $doc->categoria);
+        $this->assertSame($this->admin->id, $doc->subido_por);
+        Storage::disk('expedientes')->assertExists($doc->ruta);
+        $this->assertDatabaseCount('fiadores', 0);
+        $this->assertDatabaseCount('cuotas', 0);
+        $this->get(route('expedientes.credito', $credito))->assertOk()->assertSee('Estado de resultados (PDF)')
+            ->assertDontSee('Registrar otro fiador')->assertDontSee('Documentos del cliente');
+        $this->post(route('creditos.aprobar', $credito), ['motivo' => 'Revisión del estado de resultados.'])->assertSessionHasErrors('aprobacion_error');
+        $this->validar($doc);
+        $this->assertSame([], app(CreditoService::class)->obtenerRequisitosFaltantes($credito));
+        $this->post(route('creditos.aprobar', $credito), ['motivo' => 'Revisión del estado de resultados.'])->assertSessionHasNoErrors();
+        $this->assertSame('vigente', $credito->fresh()->estado);
+        $this->assertFalse($credito->fresh()->dui_verificado);
+        $this->assertCount(3, $credito->cuotas);
+        app(CreditoService::class)->procesarPago($credito->fresh(), ['monto' => 100]);
+        $this->assertSame('200.00', $credito->fresh()->saldo_actual);
+    }
+
+    public static function pdfJuridicoInvalido(): array
+    {
+        return ['sin PDF' => ['ausente'], 'imagen' => ['imagen'], 'texto renombrado' => ['texto'],
+            'PDF incompleto' => ['incompleto'], 'demasiado grande' => ['grande']];
+    }
+
+    #[DataProvider('pdfJuridicoInvalido')]
+    public function test_solicitud_juridica_invalida_no_persiste_credito_ni_archivo(string $caso): void
+    {
+        $archivo = match ($caso) {
+            'ausente' => null,
+            'imagen' => UploadedFile::fake()->image('estado.png'),
+            'texto' => UploadedFile::fake()->createWithContent('estado.pdf', 'texto'),
+            'incompleto' => UploadedFile::fake()->createWithContent('estado.pdf', '%PDF-1.4'),
+            'grande' => $this->pdf()->size(config('expedientes.max_kb') + 1),
+        };
+        try {
+            $this->credito(true, $this->empresa(), ['estado_resultados_pdf' => $archivo]);
+            $this->fail('Se aceptó un estado de resultados inválido.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('estado_resultados_pdf', $e->errors());
+        }
+        $this->assertDatabaseCount('creditos', 0);
+        $this->assertDatabaseCount('expediente_documentos', 0);
+        $this->assertSame([], Storage::disk('expedientes')->allFiles());
+    }
+
+    public function test_pdf_juridico_rechazado_o_sustituido_no_aprueba_y_se_mantiene_el_historial(): void
+    {
+        $credito = $this->credito(true, $this->empresa(), ['estado_resultados_pdf' => $this->pdf()]);
+        $doc = ExpedienteDocumento::where('credito_id', $credito->id)->sole();
+        $this->servicio->revisar($doc, 'rechazado', 'El estado no corresponde al ejercicio solicitado.', $this->admin);
+        $this->assertNotEmpty($this->servicio->faltantes($credito));
+        $ruta = route('expedientes.credito.subir', $credito);
+        $this->post($ruta, ['categoria' => 'contrato', 'archivo' => $this->pdf()])->assertSessionHasErrors('categoria');
+        $this->post($ruta, ['categoria' => 'estado_resultados', 'archivo' => $this->pdf()])->assertSessionHasErrors('reemplaza_id');
+        $this->post(route('expedientes.fiador.crear', $credito), $this->datosFiador())->assertSessionHasErrors('fiador');
+        $this->post($ruta, ['categoria' => 'estado_resultados', 'archivo' => $this->pdf(), 'reemplaza_id' => $doc->id,
+            'motivo' => 'Presentación del ejercicio correcto.'])->assertSessionHasNoErrors();
+        $nuevo = ExpedienteDocumento::where('reemplaza_id', $doc->id)->sole();
+        $this->assertFalse($doc->fresh()->vigente);
+        $this->assertNotEmpty($this->servicio->faltantes($credito));
+        $this->validar($nuevo);
+        $this->assertSame([], $this->servicio->faltantes($credito));
+        Storage::disk('expedientes')->put($nuevo->ruta, 'archivo alterado');
+        $this->assertNotEmpty($this->servicio->faltantes($credito));
+    }
+
+    public function test_solicitud_juridica_rechaza_garantias_y_no_reutiliza_pdf_entre_creditos(): void
+    {
+        $empresa = $this->empresa();
+        try {
+            $this->credito(true, $empresa, ['estado_resultados_pdf' => $this->pdf(), 'fiador' => [
+                'nombre' => 'Fiador sintético', 'dui' => '12345678-4',
+            ]]);
+            $this->fail('Se aceptó un fiador en una solicitud jurídica.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('fiador', $e->errors());
+        }
+
+        $primero = $this->credito(true, $empresa, ['estado_resultados_pdf' => $this->pdf()]);
+        app(CreditoService::class)->rechazarCredito($primero, 'Solicitud anterior cerrada para la prueba.', $this->admin->id);
+        $segundo = $this->credito(true, $empresa, ['estado_resultados_pdf' => $this->pdf()]);
+        $doc = ExpedienteDocumento::where('credito_id', $primero->id)->sole();
+        $this->validar($doc);
+        $this->assertSame([], $this->servicio->faltantes($primero));
+        $this->assertCount(1, $this->servicio->faltantes($segundo));
+        $this->post(route('expedientes.credito.subir', $segundo), [
+            'archivo' => $this->pdf(), 'categoria' => 'estado_resultados', 'reemplaza_id' => $doc->id,
+            'motivo' => 'Versión para otro crédito de prueba.',
+        ])->assertNotFound();
+        $this->post(route('expedientes.cliente.subir', $empresa), [
+            'archivo' => $this->pdf(), 'categoria' => 'estado_resultados',
+        ])->assertSessionHasErrors('categoria');
+        app(CreditoService::class)->rechazarCredito($segundo, 'La empresa retiró la solicitud de crédito.', $this->admin->id);
+        $this->assertSame('rechazado', $segundo->fresh()->estado);
+        $this->assertDatabaseCount('cuotas', 0);
+    }
+
+    public function test_carga_inicial_juridica_requiere_permiso_documental(): void
+    {
+        $empresa = $this->empresa();
+        [$venta, $datos] = $this->solicitud($empresa);
+        $vendedor = Vendedor::create(['codigo' => 'SIN-DOC', 'nombre' => 'Asesor de prueba', 'activo' => true]);
+        $this->actingAs($this->usuario(['creditos.create']))->post(route('creditos.store'), $datos + [
+            'venta_id' => $venta->id, 'vendedor_id' => $vendedor->id, 'estado_resultados_pdf' => $this->pdf(),
+        ])->assertForbidden();
+        $this->assertDatabaseCount('creditos', 0);
+        $this->assertSame([], Storage::disk('expedientes')->allFiles());
+    }
+
+    public function test_pdf_juridico_vencido_o_de_otra_identidad_deja_de_contar(): void
+    {
+        $empresa = $this->empresa();
+        $credito = $this->credito(true, $empresa, ['estado_resultados_pdf' => $this->pdf()]);
+        $original = ExpedienteDocumento::where('credito_id', $credito->id)->sole();
+        $doc = $this->documento('estado_resultados', $credito, datos: [
+            'reemplaza_id' => $original->id, 'motivo' => 'PDF revisado con fecha de vigencia.',
+            'fecha_vencimiento' => today()->toDateString(),
+        ]);
+        $this->validar($doc);
+        $this->assertSame([], $this->servicio->faltantes($credito));
+        $this->travel(1)->day();
+        try {
+            $this->assertCount(1, $this->servicio->faltantes($credito));
+        } finally {
+            $this->travelBack();
+        }
+        $empresa->update(['nombre' => 'Otra razón social']);
+        $this->assertCount(1, $this->servicio->faltantes($credito->fresh()));
+    }
+
+    public function test_credito_natural_no_admite_el_pdf_exclusivo_de_empresas(): void
+    {
+        $this->expectException(ValidationException::class);
+        $this->expectExceptionMessage('Este campo solo corresponde a una solicitud de persona jurídica.');
+        $this->credito(true, extras: ['estado_resultados_pdf' => $this->pdf()]);
+    }
+
+    public function test_pos_juridico_preserva_inventario_en_fallo_y_registra_pdf_al_facturar(): void
+    {
+        $empresa = $this->empresa();
+        $this->admin->givePermissionTo(Permission::findOrCreate('facturacion.emitir', 'web'));
+        [$venta, $datos] = $this->solicitud($empresa);
+        $bodega = Bodega::create(['nombre' => 'Bodega prueba PDF', 'activa' => true]);
+        $unidad = UnidadMedida::create(['nombre' => 'Unidad PDF', 'abreviatura' => 'UP']);
+        $producto = Producto::create(['codigo' => 'PROD-PDF', 'nombre' => 'Producto PDF', 'unidad_medida_id' => $unidad->id,
+            'metodo_costeo' => 'PROMEDIO', 'precio_venta' => 100, 'activo' => true]);
+        $vendedor = Vendedor::create(['codigo' => 'PDF-POS', 'nombre' => 'Vendedor PDF', 'activo' => true]);
+        app(InventarioService::class)->registrarEntrada(['bodega_id' => $bodega->id, 'detalles' => [
+            ['producto_id' => $producto->id, 'cantidad' => 2, 'costo_unitario' => 25],
+        ]], $this->admin->id);
+        $pos = Livewire::test(PuntoVenta::class)->set('bodega_id', $bodega->id)->set('cliente_id', $empresa->id)
+            ->set('vendedor_id', $vendedor->id)->set('tipo_documento', 'TL')->set('condicion_operacion', '2')
+            ->set('condicion_credito_id', $datos['condicion_credito_id'])->set('fecha_primera_cuota', $datos['fecha_primera_cuota'])
+            ->call('agregarProducto', $producto->id)->assertSee('pos-estado-resultados')->assertDontSee('Datos del Fiador');
+        $pos->call('facturar')->assertHasErrors('estado_resultados_pdf');
+        $this->assertDatabaseCount('ventas', 1);
+        $this->assertDatabaseCount('creditos', 0);
+        $this->assertEquals(2, $producto->fresh()->stock_total);
+        $auditoria = app(VendedorService::class);
+        $this->partialMock(VendedorService::class, function ($mock) {
+            $mock->shouldReceive('auditar')->withArgs(fn ($vendedor, $accion) => $accion === 'venta_registrada')
+                ->once()->andThrow(new \RuntimeException('Fallo simulado después de adjuntar el PDF.'));
+        });
+        $pos->set('estado_resultados_pdf', $this->pdf())->call('facturar')->assertSee('Fallo simulado después de adjuntar el PDF.');
+        $this->assertDatabaseCount('ventas', 1);
+        $this->assertDatabaseCount('creditos', 0);
+        $this->assertDatabaseCount('expediente_documentos', 0);
+        $this->assertSame([], Storage::disk('expedientes')->allFiles());
+        $this->assertEquals(2, $producto->fresh()->stock_total);
+        $this->app->instance(VendedorService::class, $auditoria);
+        $pos->set('estado_resultados_pdf', $this->pdf())->call('facturar')->assertHasNoErrors();
+        $credito = Credito::sole();
+        $this->assertNotEquals($venta->id, $credito->venta_id);
+        $this->assertSame('pendiente_aprobacion', $credito->estado);
+        $this->assertDatabaseHas('expediente_documentos', ['credito_id' => $credito->id, 'categoria' => 'estado_resultados', 'estado' => 'pendiente']);
+        $this->assertEquals(1, $producto->fresh()->stock_total);
     }
 
     public function test_listas_y_bitacora_se_renderizan_sin_exponer_rutas_privadas(): void
@@ -490,7 +718,9 @@ class ExpedientesTest extends TestCase
     {
         config(['expedientes.exigir_creditos_nuevos' => false]);
         $otorgado = $this->credito();
-        $pendiente = $this->credito();
+        $otro = $this->cliente->replicate();
+        $otro->fill(['codigo' => 'DOC-OTRO', 'dui' => '12345678-4', 'nit' => '12345678-4'])->save();
+        $pendiente = $this->credito(cliente: $otro);
         $pendiente->update(['estado' => 'pendiente_aprobacion', 'fecha_aprobacion' => null]);
         $cuotas = $otorgado->cuotas()->get()->toArray();
         $migracion = require database_path('migrations/2026_10_30_020000_create_expedientes_documentales.php');
