@@ -24,7 +24,7 @@ class CreditoController extends Controller
         Gate::authorize('viewAny', Credito::class);
         $request->validate([
             'buscar' => 'nullable|string|max:150',
-            'estado' => 'nullable|string|in:pendiente_aprobacion,aprobado,vigente,vencido,incobrable,cancelado,rechazado,refinanciado,embargado',
+            'estado' => 'nullable|string|in:pendiente_aprobacion,aprobado,vigente,vencido,incobrable,cancelado,rechazado,refinanciado,embargado,cedido',
         ]);
 
         $query = Credito::with(['cliente', 'venta', 'condicionCredito', 'vendedor']);
@@ -69,8 +69,9 @@ class CreditoController extends Controller
             ->get();
 
         // Si se pre-seleccionó una venta desde el listado
-        $ventaPreseleccionada = $request->filled('venta_id')
-            ? Venta::with(['cliente', 'detalles.producto'])->find($request->venta_id)
+        $ventaId = $request->old('venta_id', $request->query('venta_id'));
+        $ventaPreseleccionada = is_scalar($ventaId) && ctype_digit((string) $ventaId)
+            ? Venta::with(['cliente', 'detalles.producto'])->find($ventaId)
             : null;
 
         return view('creditos.create', compact(
@@ -100,6 +101,7 @@ class CreditoController extends Controller
             'dui_verificado'        => 'boolean',
             'referencia_verificada' => 'boolean',
             'observaciones'         => 'nullable|string|max:2000',
+            'estado_resultados_pdf' => 'nullable|file|max:'.config('expedientes.max_kb'),
         ] + ReglasFormulario::fiador(), [
             'venta_id.required'              => 'Debe seleccionar la factura de origen del crédito.',
             'condicion_credito_id.required'  => 'Debe seleccionar las condiciones de crédito.',
@@ -185,10 +187,13 @@ class CreditoController extends Controller
             ? $this->creditoService->obtenerRequisitosFaltantes($credito)
             : [];
 
-        $secuencia = app(\App\Services\CobranzaSecuenciaService::class)->obtenerOSincronizar($credito);
+        $secuencia = $credito->estado === 'cedido'
+            ? null : app(\App\Services\CobranzaSecuenciaService::class)->obtenerOSincronizar($credito);
         $evaluacionCincoC = app(\App\Services\EvaluacionCincoCService::class)->evaluar($credito->cliente, $credito);
+        $enGestionExterna = $credito->estado === 'incobrable'
+            && $credito->cuentasIncobrables()->where('abierta', true)->whereHas('gestionExterna')->exists();
 
-        return view('creditos.show', compact('credito', 'requisitosFaltantes', 'secuencia', 'evaluacionCincoC'));
+        return view('creditos.show', compact('credito', 'requisitosFaltantes', 'secuencia', 'evaluacionCincoC', 'enGestionExterna'));
     }
 
     /**

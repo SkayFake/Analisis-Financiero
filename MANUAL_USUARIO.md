@@ -43,11 +43,13 @@ Aquí se gestionan los préstamos y financiamientos otorgados a los clientes.
 > Todo crédito otorgado en el sistema debe pasar por una evaluación previa. El sistema registrará el monto, la tasa de interés aplicable y el plazo en meses. 
 > - **Frecuencia de pago:** Semanal, Quincenal o Mensual.
 > - **Intereses:** El sistema genera automáticamente la tabla de amortización distribuyendo capital e intereses según el método establecido.
+> - **Un crédito abierto por cliente.** Para volver a solicitar crédito, liquide los saldos pendientes o espere a que se resuelva la solicitud que está en revisión.
 
 ### Nivel Operativo
 1. **Nuevo Crédito:** Vaya a "Créditos" > "Nuevo Crédito". Seleccione el cliente, ingrese el monto, tasa y plazo. El sistema proyectará la tabla de cuotas.
 2. **Tabla de Amortización:** Al visualizar un crédito, verá el calendario de pagos proyectado.
-3. **Pago de Cuotas:** Seleccione la cuota a pagar y haga clic en "Registrar Pago". El estado de la cuota cambiará a "Pagado" y el saldo del capital se reducirá.
+3. **Pago de cuotas.** Abra la ficha del crédito y haga clic en «Registrar pago». El pago cubre la primera cuota pendiente y las exigibles en orden de vencimiento, con prioridad para la mora, el interés y luego el capital. El excedente reduce el capital de las cuotas posteriores del mismo crédito. Las fechas del plan se conservan y el recibo registra cómo se aplicó el pago.
+4. **Anticipos en planes históricos con interés fijo.** Si el plan incluye intereses de cuotas futuras, el sistema solicita una liquidación revisada antes de aceptar el anticipo.
 
 ### Nivel Gerencial
 - **Capital vs. Intereses:** La tabla de amortización permite proyectar los ingresos financieros (intereses) futuros mes a mes, crucial para el flujo de caja.

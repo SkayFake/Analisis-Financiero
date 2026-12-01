@@ -210,7 +210,10 @@ class IncobrablesYRecibosTest extends TestCase
     public function test_reactiva_a_vencido_segun_cuotas_y_mantiene_clasificacion_si_hay_otro_incobrable(): void
     {
         $credito = $this->credito();
-        $otro = $this->credito($credito->cliente);
+        // Simula un segundo saldo histórico del mismo cliente antes de la restricción.
+        $otro = $credito->replicate();
+        $otro->fill(['numero' => Credito::generarNumero(), 'venta_id' => null])->save();
+        app(CreditoService::class)->generarPlanPago($otro);
         $credito->cuotas()->first()->update(['fecha_vencimiento' => today()->subDay()]);
         $service = app(IncobrableService::class);
         $service->declararIncobrable($credito, 'Motivo válido de traslado.');
@@ -258,8 +261,11 @@ class IncobrablesYRecibosTest extends TestCase
         $credito = $this->credito();
         $credito->update(['estado' => 'incobrable']);
         $migracion = require database_path('migrations/2026_10_30_000000_create_cuentas_incobrables_table.php');
+        $migracionCesiones = require database_path('migrations/2026_12_01_000001_create_operaciones_cartera.php');
+        $migracionCesiones->down();
         $migracion->down();
         $migracion->up();
+        $migracionCesiones->up();
         $registro = CuentaIncobrable::firstOrFail();
         $this->assertSame($credito->id, $registro->credito_id);
         $this->assertNull($registro->declarado_at);

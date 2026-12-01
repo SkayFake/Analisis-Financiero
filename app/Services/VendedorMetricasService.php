@@ -29,7 +29,7 @@ class VendedorMetricasService
             ->whereIn('tipo_documento', ['01', '03', 'TL'])->whereIn('estado_dte', ['local', 'procesado'])
             ->where(fn ($q) => $q->where('condicion_operacion', '1')->orWhere(fn ($q) => $q
                 ->where('condicion_operacion', '2')->whereHas('credito', fn ($c) => $c->withTrashed()
-                ->whereIn('estado', ['vigente', 'vencido', 'incobrable', 'cancelado', 'refinanciado']))));
+                ->whereIn('estado', ['vigente', 'vencido', 'incobrable', 'cancelado', 'refinanciado', 'cedido']))));
     }
 
     public function cobros(Carbon $periodo): Builder

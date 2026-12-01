@@ -27,6 +27,7 @@
                     <option value="pendiente_aprobacion" {{ request('estado') == 'pendiente_aprobacion' ? 'selected' : '' }}>Pendiente Aprobación</option>
                     <option value="vigente"    {{ request('estado') == 'vigente'    ? 'selected' : '' }}>Vigente</option>
                     <option value="vencido"    {{ request('estado') == 'vencido'    ? 'selected' : '' }}>Vencido</option>
+                    <option value="cedido" @selected(request('estado') === 'cedido')>Cedido</option>
                     <option value="incobrable" {{ request('estado') == 'incobrable' ? 'selected' : '' }}>Incobrable</option>
                     <option value="cancelado"  {{ request('estado') == 'cancelado'  ? 'selected' : '' }}>Cancelado</option>
                     <option value="rechazado"  {{ request('estado') == 'rechazado'  ? 'selected' : '' }}>Rechazado</option>
@@ -84,6 +85,7 @@
                                         'cancelado'  => 'neutral',
                                         'rechazado'  => 'danger',
                                         'refinanciado' => 'info',
+                                        'cedido' => 'neutral',
                                     ];
                                     $labels = [
                                         'pendiente_aprobacion' => 'Pendiente',
@@ -94,6 +96,7 @@
                                         'cancelado'  => 'Cancelado',
                                         'rechazado'  => 'Rechazado',
                                         'refinanciado' => 'Refinanciado',
+                                        'cedido' => 'Cedido',
                                     ];
                                 @endphp
                                 <span class="badge badge-{{ $colors[$credito->estado] ?? 'neutral' }}">

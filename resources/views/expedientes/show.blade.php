@@ -6,6 +6,9 @@
         <a class="btn btn-secondary" href="{{ $credito ? route('creditos.show', $credito) : route('clientes.show', $cliente) }}">Volver a la ficha</a>
     </div>
     <div class="card" style="margin-bottom:1.5rem"><div class="card-body">
+        @if($soloEstadoResultados)
+            <p>Esta solicitud requiere el estado de resultados de la empresa en PDF. El archivo es privado y debe estar revisado y vigente para aprobar el crédito.</p>
+        @else
         <p><strong>Requisitos según política interna.</strong> La documentación depende del tipo de cliente y del crédito. Esta lista debe ajustarse a la actividad del negocio y a la normativa aplicable; no representa requisitos legales universales.</p>
         <p>Los comprobantes del cliente se reutilizan en sus solicitudes mientras sigan válidos. El contrato y la solicitud pertenecen a este crédito; los documentos de cada fiador pertenecen a su garantía en este crédito.</p>
         <p>Adjunte PDF, JPG, PNG o WebP de hasta {{ number_format(config('expedientes.max_kb') / 1024, 0) }} MB por archivo. Para el DUI incluya ambos lados en un archivo o presente frente y reverso por separado. @if($cliente->tipo === 'juridica') El DUI corresponde al representante legal registrado en la ficha. @endif</p>
@@ -14,6 +17,7 @@
             <p><strong>Comprobantes previstos para este cliente:</strong> {{ collect(config('expedientes.requisitos.'.$cliente->tipo))->map(fn($g) => config('expedientes.grupos.'.$g.'.nombre'))->implode('; ') }}.</p>
             <p>Abra el expediente desde cada crédito para registrar sus contratos y fiadores.</p>
         @endunless
+        @endif
     </div></div>
     @if($credito)
         <div class="card" style="margin-bottom:1.5rem"><div class="card-body">
@@ -29,7 +33,7 @@
             <ul style="padding-left:1.4rem">@foreach($lista as $requisito)
                 <li style="margin:.5rem 0"><span class="badge badge-{{ $requisito['completo'] ? 'success' : 'warning' }}">{{ $requisito['completo'] ? 'Completo' : 'Falta revisar / presentar' }}</span> {{ $requisito['titulo'] }} — {{ $requisito['requisito'] }}</li>
             @endforeach</ul>
-            @if($credito->condicionCredito?->requiere_fiador && $credito->fiadores->isEmpty())<p class="text-danger">La condición exige registrar al menos un fiador.</p>@endif
+            @if(!$soloEstadoResultados && $credito->condicionCredito?->requiere_fiador && $credito->fiadores->isEmpty())<p class="text-danger">La condición exige registrar al menos un fiador.</p>@endif
         </div></div>
     @endif
 
@@ -50,6 +54,15 @@
                     <details style="margin:1rem 0"><summary class="btn btn-secondary">Presentar comprobante o nueva versión</summary>
                         <form method="POST" enctype="multipart/form-data" action="{{ $seccion['fiador'] ? route('expedientes.fiador.subir', [$credito, $seccion['fiador']]) : ($seccion['credito'] ? route('expedientes.credito.subir', $credito) : route('expedientes.cliente.subir', $cliente)) }}" style="margin-top:1rem">
                             @csrf
+                            @if($soloEstadoResultados)
+                                @php($vigente = $seccion['documentos']->firstWhere('vigente', true))
+                                <input type="hidden" name="categoria" value="estado_resultados">
+                                <label>Estado de resultados (PDF) <input class="form-input" type="file" name="archivo" accept=".pdf,application/pdf" required></label>
+                                @if($vigente)
+                                    <input type="hidden" name="reemplaza_id" value="{{ $vigente->id }}">
+                                    <label>Motivo del reemplazo <input class="form-input" name="motivo" minlength="8" maxlength="2000" required></label>
+                                @endif
+                            @else
                             <div class="form-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem">
                                 <label>Categoría *<select name="categoria" class="form-input" required><option value="">Seleccione</option>@foreach($seccion['categorias'] as $clave => $nombre)<option value="{{ $clave }}">{{ $nombre }}</option>@endforeach</select></label>
                                 <label>Archivo *<input class="form-input" type="file" name="archivo" accept=".pdf,.jpg,.jpeg,.png,.webp" required></label>
@@ -60,6 +73,7 @@
                             </div>
                             <label>Observaciones de recepción<textarea class="form-input" name="notas" maxlength="2000" rows="2"></textarea></label>
                             <p>Si reemplaza un documento, seleccione su misma categoría. La versión anterior se conserva en el historial.</p>
+                            @endif
                             <button class="btn btn-primary" type="submit">Guardar comprobante pendiente</button>
                         </form>
                     </details>
@@ -93,7 +107,7 @@
         </section>
     @endforeach
 
-    @if($credito && $credito->estado === 'pendiente_aprobacion')@can('expedientes.manage')
+    @if($credito && !$soloEstadoResultados && $credito->estado === 'pendiente_aprobacion')@can('expedientes.manage')
         <div class="card" style="margin-bottom:1.5rem"><div class="card-body"><details><summary class="btn btn-secondary">Registrar otro fiador</summary>@include('expedientes.fiador', ['fiador' => null])</details></div></div>
     @endcan
 @endif

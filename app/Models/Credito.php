@@ -155,6 +155,11 @@ class Credito extends Model
         return $this->hasMany(CuentaIncobrable::class)->orderByDesc('id');
     }
 
+    public function cesionDefinitiva()
+    {
+        return $this->hasOne(OperacionCarteraDetalle::class)->where('venta', true);
+    }
+
     public function fiadores()
     {
         return $this->hasMany(Fiador::class);
