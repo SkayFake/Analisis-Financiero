@@ -13,10 +13,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             RolesAndPermissionsSeeder::class,
-            DemoDataSeeder::class,
-            InventarioSeeder::class,
-            CondicionCreditoSeeder::class,
-            ActivoFijoSeeder::class,
+            DatosRealesSeeder::class,
         ]);
     }
 }
