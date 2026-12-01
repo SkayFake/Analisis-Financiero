@@ -595,6 +595,8 @@ class DatosRealesSeeder extends Seeder
             ['nombre' => 'Evelyn Tatiana Márquez', 'dir' => 'Urb. San Antonio, Pje. Los Cedros #6', 'depto' => 'La Libertad', 'mun' => 'Santa Tecla', 'tel' => '2229-3344', 'cel' => '7834-6543', 'email' => 'evelyn.marquez@gmail.com', 'trabajo' => 'Docente Colegio Belén', 'ing' => 960, 'egr' => 420, 'ec' => 'soltero'],
             ['nombre' => 'Héctor Danilo Guzmán Flores', 'dir' => 'Col. Escalón Norte, Pje. Istmania #14', 'depto' => 'San Salvador', 'mun' => 'San Salvador', 'tel' => '2264-4455', 'cel' => '7745-7654', 'email' => 'hector.guzman@gmail.com', 'trabajo' => 'Servicios Logísticos SV', 'ing' => 1500, 'egr' => 950, 'ec' => 'casado'],
             ['nombre' => 'Natalia Verónica Salgado', 'dir' => 'Col. Atlacatl, Av. Los Héroes #72', 'depto' => 'San Salvador', 'mun' => 'San Salvador', 'tel' => '2276-5566', 'cel' => '7656-8765', 'email' => 'natalia.salgado@gmail.com', 'trabajo' => 'Agencia Publicitaria Creativa', 'ing' => 1380, 'egr' => 520, 'ec' => 'soltero'],
+            ['nombre' => 'Raúl Eduardo Montoya Castro', 'dir' => 'Col. San Francisco, Calle Las Camelias #18', 'depto' => 'San Salvador', 'mun' => 'San Salvador', 'tel' => '2245-6677', 'cel' => '7812-3344', 'email' => 'raul.montoya@gmail.com', 'trabajo' => 'Distribuidora Morazán S.A.', 'ing' => 1420, 'egr' => 560, 'ec' => 'casado'],
+            ['nombre' => 'Gabriela Alejandra Serrano', 'dir' => 'Res. Brisas de San Marcos, Pol. D #9', 'depto' => 'San Salvador', 'mun' => 'San Marcos', 'tel' => '2290-7788', 'cel' => '7723-4455', 'email' => 'gabriela.serrano@gmail.com', 'trabajo' => 'Clínica Dental Sonsonate', 'ing' => 1280, 'egr' => 480, 'ec' => 'soltero'],
         ];
 
         foreach ($personas as $idx => $p) {
@@ -914,7 +916,7 @@ class DatosRealesSeeder extends Seeder
 
         // 29-31: Créditos con Embargos (activo, ejecutado, liberado)
         foreach (['activo', 'ejecutado', 'liberado'] as $eIdx => $eEstado) {
-            $cEmb = $crearOp($this->clientesNaturales[28 + ($eIdx % 2)], 'MUE-001', 1, 'CON_INTERES_18', 6, 175 + ($eIdx * 10));
+            $cEmb = $crearOp($this->clientesNaturales[28 + $eIdx], 'MUE-001', 1, 'CON_INTERES_18', 6, 175 + ($eIdx * 10));
             $marcarMora($cEmb);
             Embargo::create([
                 'credito_id' => $cEmb->id,
