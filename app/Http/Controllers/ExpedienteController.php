@@ -33,16 +33,19 @@ class ExpedienteController extends Controller
     private function mostrar(Request $request, Cliente $cliente, ?Credito $credito = null)
     {
         $this->permiso($request);
-        $secciones = [['titulo' => 'Documentos del cliente', 'ambito' => 'cliente', 'credito' => null, 'fiador' => null]];
+        $soloEstadoResultados = $credito && $this->expedientes->soloEstadoResultados($credito);
+        $secciones = $soloEstadoResultados ? [] : [['titulo' => 'Documentos del cliente', 'ambito' => 'cliente', 'credito' => null, 'fiador' => null]];
         if ($credito) {
-            $secciones[] = ['titulo' => 'Documentos de este crédito', 'ambito' => 'credito', 'credito' => $credito, 'fiador' => null];
-            foreach ($credito->fiadores()->get() as $fiador) {
+            $secciones[] = ['titulo' => $soloEstadoResultados ? 'Estado de resultados' : 'Documentos de este crédito', 'ambito' => 'credito', 'credito' => $credito, 'fiador' => null];
+            foreach ($soloEstadoResultados ? [] : $credito->fiadores()->get() as $fiador) {
                 $secciones[] = ['titulo' => 'Fiador: '.$fiador->nombre, 'ambito' => 'fiador', 'credito' => $credito, 'fiador' => $fiador];
             }
         }
         foreach ($secciones as &$seccion) {
-            $seccion['categorias'] = $this->expedientes->categorias($seccion['ambito']);
-            $seccion['documentos'] = $this->expedientes->documentos($cliente, $seccion['credito'], $seccion['fiador'])->with(['autor', 'revisor'])->orderByDesc('id')->get();
+            $seccion['categorias'] = $this->expedientes->categorias($seccion['ambito'], $credito);
+            $seccion['documentos'] = $this->expedientes->documentos($cliente, $seccion['credito'], $seccion['fiador'])
+                ->when($soloEstadoResultados, fn ($q) => $q->where('categoria', ExpedienteService::ESTADO_RESULTADOS))
+                ->with(['autor', 'revisor'])->orderByDesc('id')->get();
             foreach ($seccion['documentos'] as $doc) {
                 $doc->setAttribute('aceptable', $this->expedientes->utilizable($doc, $cliente, $seccion['fiador']));
             }
@@ -50,10 +53,11 @@ class ExpedienteController extends Controller
         unset($seccion);
         $lista = $credito ? $this->expedientes->lista($credito) : [];
         $eventos = ExpedienteEvento::where('cliente_id', $cliente->id)
-            ->when($credito, fn ($q) => $q->where(fn ($q) => $q->whereNull('credito_id')->orWhere('credito_id', $credito->id)))
+            ->when($soloEstadoResultados, fn ($q) => $q->where('credito_id', $credito->id),
+                fn ($q) => $q->when($credito, fn ($q) => $q->where(fn ($q) => $q->whereNull('credito_id')->orWhere('credito_id', $credito->id))))
             ->orderByDesc('id')->paginate(30);
 
-        return view('expedientes.show', compact('cliente', 'credito', 'secciones', 'lista', 'eventos'));
+        return view('expedientes.show', compact('cliente', 'credito', 'secciones', 'lista', 'eventos', 'soloEstadoResultados'));
     }
 
     public function subirCliente(Request $request, Cliente $cliente)

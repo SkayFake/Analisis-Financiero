@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\Vendedor;
 use App\Models\Venta;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -166,7 +167,11 @@ class FacturacionService
             if ($venta->condicion_operacion === '2') {
                 $condicionesCredito = $datosVenta['condiciones_credito'] ?? [];
                 // Se ejecuta sin atrapar excepción para que cualquier fallo revierta venta e inventario
-                $this->creditoService->crearCreditoDesdeVenta($venta, $condicionesCredito);
+                $credito = $this->creditoService->crearCreditoDesdeVenta($venta, $condicionesCredito, $usuario);
+                if ($credito->relationLoaded('estadoResultadosAdjunto')) {
+                    $ruta = $credito->estadoResultadosAdjunto->ruta;
+                    DB::afterRollBack(fn () => Storage::disk('expedientes')->delete($ruta));
+                }
             }
 
             // Las ventas y créditos funcionan sin servicios fiscales en el proyecto académico.

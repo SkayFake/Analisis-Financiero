@@ -421,9 +421,13 @@
                             </div>
                             <div style="border-top: 1px dashed var(--neutral-200); margin-top: 0.4rem; padding-top: 0.4rem;">
                                 <strong>Requisitos:</strong>
+                                @if($soloEstadoResultados)
+                                    <span class="badge badge-info">Estado de resultados (PDF)</span>
+                                @else
                                 @if($condicionSeleccionada->requiere_dui) <span class="badge badge-warning" style="font-size: 0.65rem;">DUI Requerido</span> @endif
                                 @if($condicionSeleccionada->requiere_fiador) <span class="badge badge-danger" style="font-size: 0.65rem;">Fiador Requerido</span> @endif
                                 @if(!$condicionSeleccionada->requiere_dui && !$condicionSeleccionada->requiere_fiador) <span class="badge badge-success" style="font-size: 0.65rem;">Sin requisitos adicionales</span> @endif
+                                @endif
                             </div>
                         </div>
                     @endif
@@ -441,6 +445,11 @@
                         </div>
                     </div>
 
+                    @if($soloEstadoResultados)
+                        <div wire:key="estado-resultados-{{ $clienteSeleccionado->id }}">
+                            <x-estado-resultados-pdf id="pos-estado-resultados" livewire />
+                        </div>
+                    @else
                     @if(config('expedientes.exigir_creditos_nuevos'))
                         <p style="font-size:.8rem;margin:.75rem 0;">El crédito quedará pendiente. Complete y revise el expediente documental del cliente, del crédito y de cada fiador desde la ficha del crédito.</p>
                     @endif
@@ -473,6 +482,7 @@
                                 <input type="text" wire:model.live="fiador_direccion" class="form-input" placeholder="Dirección del fiador" style="font-size: 0.8125rem; padding: 0.3rem 0.5rem;" maxlength="250">
                             </div>
                         </div>
+                    @endif
                     @endif
                 </div>
                 @endif
@@ -572,6 +582,7 @@
                             class="btn btn-primary" 
                             style="width: 100%; height: 48px; padding: 0 1.25rem; font-size: 0.95rem; font-weight: 600; border-radius: var(--radius-md); box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35); position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; {{ $disabledBtn ? 'opacity: 0.5; cursor: not-allowed;' : '' }}" 
                             wire:loading.attr="disabled"
+                            wire:target="facturar,estado_resultados_pdf"
                             @if($disabledBtn) disabled @endif>
                         
                         <span wire:loading.remove wire:target="facturar" style="display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; white-space: nowrap;">

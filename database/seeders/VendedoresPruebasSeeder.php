@@ -59,9 +59,17 @@ class VendedoresPruebasSeeder extends Seeder
                 $producto = Producto::where('codigo', 'QA-BASE')->firstOrFail();
                 $bodega = $producto->existencias()->where('cantidad', '>', 5)->firstOrFail()->bodega_id;
                 $cliente = Cliente::where('codigo', 'QA-CONTADO')->firstOrFail();
-                $emitir = function ($credito = false, $caso = 'VENDEDOR-REASIGNADO') use ($vendedor, $producto, $bodega, $cliente, $admin) {
+                $clienteVencido = Cliente::where('codigo', 'QA-PROMESA-VENCIDA')->first();
+                if (! $clienteVencido) {
+                    $clienteVencido = $cliente->replicate();
+                    $clienteVencido->fill([
+                        'codigo' => 'QA-PROMESA-VENCIDA', 'nombre' => 'QA Cliente promesa vencida',
+                        'dui' => null, 'nit' => null, 'email' => 'qa-promesa-vencida@example.test',
+                    ])->save();
+                }
+                $emitir = function ($credito = false, $caso = 'VENDEDOR-REASIGNADO', ?Cliente $titular = null) use ($vendedor, $producto, $bodega, $cliente, $admin) {
                     return app(FacturacionService::class)->procesarVenta([
-                        'cliente_id' => $cliente->id, 'vendedor_id' => $vendedor->id, 'bodega_id' => $bodega, 'tipo_documento' => 'TL',
+                        'cliente_id' => ($titular ?? $cliente)->id, 'vendedor_id' => $vendedor->id, 'bodega_id' => $bodega, 'tipo_documento' => 'TL',
                         'condicion_operacion' => $credito ? '2' : '1',
                         'condiciones_credito' => $credito ? ['condicion_credito_id' => CondicionCredito::where('nombre', 'QA SIN-INTERES')->firstOrFail()->id, 'numero_cuotas' => 3, 'fecha_primera_cuota' => today()->addMonthNoOverflow()->toDateString(), 'observaciones' => 'QA-'.$caso.' | Escenario de control comercial.'] : [],
                     ], [['producto_id' => $producto->id, 'cantidad' => 1, 'precio_unitario' => $credito ? 600 : 1000]], $admin->id);
@@ -73,7 +81,7 @@ class VendedoresPruebasSeeder extends Seeder
                 $service->registrarGestion($credito, ['medio' => 'visita', 'resultado' => 'promesa_pago', 'notas' => 'QA Convenio de cien dólares para los próximos días.', 'fecha_compromiso' => today()->addDays(5)->toDateString(), 'monto_compromiso' => 100], $admin);
                 $destino = Vendedor::where('codigo', 'QA-V2')->firstOrFail();
                 $service->reasignarCredito($credito, $destino, null, 'QA Cambio de responsable: conserva vendedor original y recibo anterior.', $admin);
-                $anterior = Carbon::withTestNow(today()->subDays(45), fn () => $emitir(true, 'VENDEDOR-PROMESA-VENCIDA')->credito);
+                $anterior = Carbon::withTestNow(today()->subDays(45), fn () => $emitir(true, 'VENDEDOR-PROMESA-VENCIDA', $clienteVencido)->credito);
                 Carbon::withTestNow(today()->subDays(10), fn () => $service->registrarGestion($anterior, ['medio' => 'mensaje', 'resultado' => 'promesa_pago', 'notas' => 'QA Promesa vencida sin ningún pago posterior.', 'fecha_compromiso' => today()->addDays(5)->toDateString(), 'monto_compromiso' => 40], $admin));
                 app(CreditoService::class)->calcularMora($anterior);
                 $anterior->update(['estado' => 'vencido']);

@@ -22,8 +22,21 @@ use Illuminate\Validation\ValidationException;
 
 class ExpedienteService
 {
-    public function politica(Cliente $cliente): array
+    public const ESTADO_RESULTADOS = 'estado_resultados';
+
+    public function requiereEstadoResultados(?Cliente $cliente): bool
     {
+        return $cliente?->tipo === 'juridica' && config('expedientes.exigir_creditos_nuevos', true);
+    }
+
+    public function politica(Cliente $cliente, bool $soloPdfJuridico = true): array
+    {
+        if ($soloPdfJuridico && $cliente->tipo === 'juridica') {
+            return ['tipo_cliente' => 'juridica', 'credito' => [
+                self::ESTADO_RESULTADOS => config('expedientes.grupos.'.self::ESTADO_RESULTADOS),
+            ]];
+        }
+
         $resultado = ['tipo_cliente' => $cliente->tipo];
         foreach (['cliente' => $cliente->tipo, 'credito' => 'credito', 'fiador' => 'fiador'] as $ambito => $tipo) {
             foreach (config("expedientes.requisitos.$tipo", []) as $grupo) {
@@ -32,6 +45,11 @@ class ExpedienteService
         }
 
         return $resultado;
+    }
+
+    public function soloEstadoResultados(Credito $credito): bool
+    {
+        return isset($credito->requisitos_expediente['credito'][self::ESTADO_RESULTADOS]);
     }
 
     public function permitir(User $usuario, string $accion): void
@@ -70,6 +88,10 @@ class ExpedienteService
 
     private function huellaDocumento(Cliente $cliente, ?Fiador $fiador, string $categoria): string
     {
+        if ($categoria === self::ESTADO_RESULTADOS) {
+            return hash('sha256', json_encode([$cliente->tipo, $cliente->nombre, $cliente->nit], JSON_UNESCAPED_UNICODE));
+        }
+
         $titular = $fiador ?? $cliente;
         $datos = [];
         if ($categoria === 'domicilio') {
@@ -85,9 +107,14 @@ class ExpedienteService
         return hash('sha256', $this->identidad($cliente, $fiador)['huella'].json_encode($datos, JSON_UNESCAPED_UNICODE));
     }
 
-    public function categorias(string $ambito): array
+    public function categorias(string $ambito, ?Credito $solicitud = null): array
     {
         $todas = config('expedientes.categorias');
+        if ($solicitud && $this->soloEstadoResultados($solicitud)) {
+            return $ambito === 'credito' ? [self::ESTADO_RESULTADOS => $todas[self::ESTADO_RESULTADOS]] : [];
+        }
+
+        unset($todas[self::ESTADO_RESULTADOS]);
         $credito = ['solicitud', 'contrato'];
         $juridicas = ['constitucion', 'representacion', 'nrc'];
 
@@ -110,7 +137,7 @@ class ExpedienteService
         $this->contexto($cliente, $credito, $fiador);
         $ambito = $fiador ? 'fiador' : ($credito ? 'credito' : 'cliente');
         $datos = Validator::make($datos, [
-            'categoria' => ['required', Rule::in(array_keys($this->categorias($ambito)))],
+            'categoria' => ['required', Rule::in(array_keys($this->categorias($ambito, $credito)))],
             'fecha_emision' => 'nullable|date_format:Y-m-d|before_or_equal:today',
             'fecha_vencimiento' => ['nullable', 'date_format:Y-m-d', Rule::when(! empty($datos['fecha_emision']), 'after_or_equal:fecha_emision')],
             'notas' => 'nullable|string|max:2000',
@@ -118,11 +145,14 @@ class ExpedienteService
             'motivo' => 'required_with:reemplaza_id|nullable|string|min:8|max:2000',
         ])->validate();
         $mime = $archivo->getMimeType();
+        $soloPdf = $datos['categoria'] === self::ESTADO_RESULTADOS;
         $extensiones = ['application/pdf' => ['pdf'], 'image/jpeg' => ['jpg', 'jpeg'], 'image/png' => ['png'], 'image/webp' => ['webp']];
         $extension = strtolower($archivo->getClientOriginalExtension());
         if (! $archivo->isValid() || $archivo->getSize() <= 0 || $archivo->getSize() > config('expedientes.max_kb') * 1024
+            || ($soloPdf && $mime !== 'application/pdf')
             || ! in_array($extension, $extensiones[$mime] ?? [], true)) {
-            throw ValidationException::withMessages(['archivo' => 'Adjunte un PDF, JPG, PNG o WebP de hasta '.config('expedientes.max_kb').' KB; la extensión debe coincidir con el contenido.']);
+            $formatos = $soloPdf ? 'un PDF' : 'un PDF, JPG, PNG o WebP';
+            throw ValidationException::withMessages(['archivo' => 'Adjunte '.$formatos.' de hasta '.config('expedientes.max_kb').' KB; la extensión debe coincidir con el contenido.']);
         }
         if ($mime === 'application/pdf') {
             $cabecera = file_get_contents($archivo->getRealPath(), false, null, 0, 5);
@@ -138,7 +168,7 @@ class ExpedienteService
         }
         $ruta = null;
         try {
-            return DB::transaction(function () use ($cliente, $credito, $fiador, $archivo, $datos, $usuario, $mime, $extensiones, &$ruta) {
+            return DB::transaction(function () use ($cliente, $credito, $fiador, $archivo, $datos, $usuario, $mime, $extensiones, $soloPdf, &$ruta) {
                 [$cliente, $credito, $fiador] = $this->bloquear($cliente, $credito, $fiador);
                 if (ExpedienteDocumento::where('cliente_id', $cliente->id)->count() >= config('expedientes.max_documentos_por_cliente')) {
                     throw ValidationException::withMessages(['archivo' => 'Se alcanzó el límite documental del expediente. Solicite revisión al administrador.']);
@@ -149,6 +179,9 @@ class ExpedienteService
                     if (! $anterior->vigente || $anterior->categoria !== $datos['categoria']) {
                         throw ValidationException::withMessages(['reemplaza_id' => 'Solo se reemplaza la versión actual y de la misma categoría.']);
                     }
+                }
+                if ($soloPdf && ! $anterior && $this->documentos($cliente, $credito)->where('categoria', self::ESTADO_RESULTADOS)->where('vigente', true)->exists()) {
+                    throw ValidationException::withMessages(['reemplaza_id' => 'Seleccione la versión vigente del estado de resultados para reemplazarla.']);
                 }
                 $ruta = $cliente->id.'/'.Str::uuid().'.'.$extensiones[$mime][0];
                 $contenido = file_get_contents($archivo->getRealPath());
@@ -162,7 +195,8 @@ class ExpedienteService
                     'reemplaza_id' => $anterior?->id, 'vigente' => true,
                     'nombre_original' => mb_substr(preg_replace('/[\x00-\x1F\x7F\\\\\/]/u', '_', $archivo->getClientOriginalName()), 0, 180),
                     'ruta' => $ruta, 'mime' => $mime, 'bytes' => strlen($contenido), 'sha256' => hash('sha256', $contenido),
-                    'titular' => $identidad['titular'], 'identidad_huella' => $this->huellaDocumento($cliente, $fiador, $datos['categoria']),
+                    'titular' => $soloPdf ? $cliente->nombre : $identidad['titular'],
+                    'identidad_huella' => $this->huellaDocumento($cliente, $fiador, $datos['categoria']),
                     'fecha_emision' => $datos['fecha_emision'] ?? null, 'fecha_vencimiento' => $datos['fecha_vencimiento'] ?? null,
                     'notas' => $datos['notas'] ?? null, 'estado' => 'pendiente', 'subido_por' => $usuario->id,
                 ]);
@@ -217,10 +251,10 @@ class ExpedienteService
     public function lista(Credito $credito): array
     {
         $cliente = $credito->cliente;
-        $politica = $credito->requisitos_expediente ?? $this->politica($cliente);
+        $politica = $credito->requisitos_expediente ?? $this->politica($cliente, soloPdfJuridico: false);
         $contextos = [['ambito' => 'cliente', 'titulo' => 'Cliente: '.$cliente->nombre, 'credito' => null, 'fiador' => null],
             ['ambito' => 'credito', 'titulo' => 'Crédito: '.$credito->numero, 'credito' => $credito, 'fiador' => null]];
-        foreach ($credito->fiadores()->get() as $fiador) {
+        foreach ($this->soloEstadoResultados($credito) ? [] : $credito->fiadores()->get() as $fiador) {
             $contextos[] = ['ambito' => 'fiador', 'titulo' => 'Fiador: '.$fiador->nombre, 'credito' => $credito, 'fiador' => $fiador];
         }
         $lista = [];
@@ -290,6 +324,9 @@ class ExpedienteService
 
         return DB::transaction(function () use ($credito, $fiador, $datos, $usuario) {
             [$cliente, $credito, $fiador] = $this->bloquear($credito->cliente, $credito, $fiador);
+            if ($this->soloEstadoResultados($credito)) {
+                throw ValidationException::withMessages(['fiador' => 'La solicitud de persona jurídica solo requiere el estado de resultados en PDF.']);
+            }
             if ($credito->estado !== 'pendiente_aprobacion') {
                 throw ValidationException::withMessages(['fiador' => 'Los fiadores solo se modifican durante la solicitud pendiente.']);
             }

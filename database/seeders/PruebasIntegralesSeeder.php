@@ -466,8 +466,15 @@ class PruebasIntegralesSeeder extends Seeder
             }
         }
         $clienteMultiple = $this->cliente('DOS-INCOBRABLES');
-        foreach (['MULTIPLE-1', 'MULTIPLE-2'] as $caso) {
-            $credito = $this->credito($caso, antiguedad: 250, cliente: $clienteMultiple);
+        $primero = $this->credito('MULTIPLE-1', antiguedad: 250, cliente: $clienteMultiple);
+        // Un segundo crédito importado permite probar dos incobrables previos a la regla de crédito único.
+        $segundo = $primero->replicate();
+        $segundo->fill([
+            'numero' => Credito::generarNumero(), 'venta_id' => null,
+            'observaciones' => 'QA-MULTIPLE-2 | Crédito histórico importado para pruebas.',
+        ])->save();
+        $service->generarPlanPago($segundo);
+        foreach ([$primero, $segundo] as $credito) {
             $this->actualizarMora($credito);
             $incobrables->declararIncobrable($credito, 'QA Cliente con más de un crédito incobrable simultáneo.', $this->admin->id);
         }

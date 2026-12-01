@@ -26,6 +26,7 @@
         'numero_control' => $ventaPreseleccionada->numero_control,
         'total_pagar'    => $ventaPreseleccionada->total_pagar,
         'cliente'        => $ventaPreseleccionada->cliente?->nombre ?? '—',
+        'tipo_cliente'   => $ventaPreseleccionada->cliente?->tipo,
         'fecha_emision'  => $ventaPreseleccionada->fecha_emision?->format('d/m/Y'),
     ]) : 'null';
     $ventaTotalFactura = $ventaPreseleccionada?->total_pagar ?? 0;
@@ -37,6 +38,7 @@
         ventaSeleccionada: {{ $tienePresel }},
         ventaId: '{{ $ventaPreselId }}',
         ventaInfo: {{ $ventaInfoJson }},
+        get soloPdf() { return {{ config('expedientes.exigir_creditos_nuevos') ? 'true' : 'false' }} && this.ventaInfo?.tipo_cliente === 'juridica' },
         condicionFrecuencia: 'mensual',
         numeroCuotas: 1,
         cuotaEstimada: 0,
@@ -47,15 +49,16 @@
                 this.cuotaEstimada = (this.totalFactura / this.numeroCuotas).toFixed(2);
             }
         },
-        seleccionarVenta(id, numeroControl, total, cliente, fecha) {
+        seleccionarVenta(id, numeroControl, total, cliente, fecha, tipoCliente) {
+            if (this.ventaId !== id && this.$refs.estadoResultadosPdf) this.$refs.estadoResultadosPdf.value = '';
             this.ventaId = id;
             this.totalFactura = parseFloat(total);
-            this.ventaInfo = { numero_control: numeroControl, total_pagar: total, cliente: cliente, fecha_emision: fecha };
+            this.ventaInfo = { numero_control: numeroControl, total_pagar: total, cliente: cliente, fecha_emision: fecha, tipo_cliente: tipoCliente };
             this.ventaSeleccionada = true;
             this.calcularCuota();
         }
     }">
-        <form action="{{ route('creditos.store') }}" method="POST">
+        <form action="{{ route('creditos.store') }}" method="POST" enctype="multipart/form-data">
             @csrf
             <input type="hidden" name="venta_id" x-model="ventaId">
 
@@ -123,7 +126,8 @@
                                                     '{{ $v->numero_control }}',
                                                     '{{ $v->total_pagar }}',
                                                     '{{ addslashes($v->cliente?->nombre ?? 'Consumidor Final') }}',
-                                                    '{{ $v->fecha_emision?->format('d/m/Y') }}'
+                                                    '{{ $v->fecha_emision?->format('d/m/Y') }}',
+                                                    '{{ $v->cliente?->tipo }}'
                                                 )">
                                                 Seleccionar
                                             </button>
@@ -218,6 +222,10 @@
                             </select>
                         </div>
 
+                        <fieldset x-show="soloPdf" :disabled="!soloPdf" x-cloak style="grid-column: span 2;">
+                            <x-estado-resultados-pdf id="credito-estado-resultados" />
+                        </fieldset>
+                        <fieldset x-show="!soloPdf" :disabled="soloPdf" x-cloak style="grid-column: span 2;">
                         <p>La solicitud quedará pendiente hasta completar y revisar el expediente documental del cliente, del crédito y de sus fiadores. Podrá adjuntar los archivos después de guardar.</p>
                         {{-- Documentación según política interna --}}
                         <div class="form-group" style="grid-column: span 2;">
@@ -253,6 +261,7 @@
                             </div>
                         </div>
 
+                        </fieldset>
                         <div class="form-group" style="grid-column: span 2;">
                             <label class="form-label">Observaciones</label>
                             <textarea name="observaciones" class="form-input" rows="2"

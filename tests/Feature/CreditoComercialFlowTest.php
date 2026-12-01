@@ -14,8 +14,10 @@ use App\Models\PagoCuota;
 use App\Models\Producto;
 use App\Models\UnidadMedida;
 use App\Models\User;
+use App\Models\Vendedor;
 use App\Models\Venta;
 use App\Services\CreditoService;
+use App\Services\DevengoCreditoService;
 use App\Services\DteApiService;
 use App\Services\FacturacionService;
 use App\Services\FirmadorService;
@@ -23,6 +25,7 @@ use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
@@ -157,6 +160,178 @@ class CreditoComercialFlowTest extends TestCase
         $mockDteApi = Mockery::mock(DteApiService::class);
         $mockDteApi->shouldReceive('transmitirDTE')->andReturn(['estado' => 'PROCESADO', 'selloRecibido' => 'SELLO123']);
         $this->app->instance(DteApiService::class, $mockDteApi);
+    }
+
+    private function creditoParaVerificar(string $estado): Credito
+    {
+        return $this->cliente->creditos()->create([
+            'numero' => Credito::generarNumero(),
+            'condicion_credito_id' => $this->condicionSinInteres->id,
+            'monto_original' => 200, 'saldo_actual' => 200, 'numero_cuotas' => 2,
+            'frecuencia_pago' => 'mensual', 'plazo_dias' => 60, 'estado' => $estado,
+            'fecha_solicitud' => today(), 'fecha_aprobacion' => today(),
+            'fecha_primera_cuota' => today()->addMonthNoOverflow(), 'fecha_vencimiento' => today()->addMonthsNoOverflow(2),
+            'calculo_interes' => 'diario', 'dui_verificado' => true,
+        ]);
+    }
+
+    private function ventaParaVerificar(): Venta
+    {
+        $vendedor = Vendedor::firstOrCreate(['codigo' => 'QA-CRED'], ['nombre' => 'Asesor de prueba', 'activo' => true]);
+
+        return Venta::create([
+            'cliente_id' => $this->cliente->id, 'vendedor_id' => $vendedor->id,
+            'codigo_generacion' => Str::uuid(), 'numero_control' => 'CRED-'.Str::random(12),
+            'tipo_documento' => 'TL', 'estado_dte' => 'local', 'fecha_emision' => today(),
+            'hora_emision' => '12:00:00', 'condicion_operacion' => '2', 'total_pagar' => 100,
+        ]);
+    }
+
+    private function solicitudParaVerificar(): array
+    {
+        return ['condicion_credito_id' => $this->condicionSinInteres->id, 'numero_cuotas' => 2,
+            'fecha_primera_cuota' => today()->addMonthNoOverflow()->toDateString(), 'dui_verificado' => true];
+    }
+
+    public static function estadosQueBloqueanCredito(): array
+    {
+        return [
+            'solicitud en revisión' => ['pendiente_aprobacion'],
+            'aprobado' => ['aprobado'],
+            'activo' => ['vigente'],
+            'vencido' => ['vencido'],
+            'incobrable' => ['incobrable'],
+            'activo archivado' => ['vigente', true],
+        ];
+    }
+
+    #[DataProvider('estadosQueBloqueanCredito')]
+    public function test_solicitud_manual_bloquea_segundo_credito(string $estado, bool $archivado = false): void
+    {
+        $anterior = $this->creditoParaVerificar($estado);
+        if ($archivado) {
+            $anterior->delete();
+        }
+        $venta = $this->ventaParaVerificar();
+        $this->actingAs($this->adminUser)
+            ->post(route('creditos.store'), $this->solicitudParaVerificar() + ['venta_id' => $venta->id])
+            ->assertSessionHasErrors('error');
+        $this->assertFalse($venta->credito()->exists());
+        $this->assertDatabaseCount('creditos', 1);
+    }
+
+    public function test_pos_rechaza_credito_abierto_sin_modificar_existencias_y_permite_contado(): void
+    {
+        $this->creditoParaVerificar('vigente');
+        $vendedor = Vendedor::create(['codigo' => 'QA-POS-C', 'nombre' => 'Asesor POS', 'activo' => true]);
+        $pos = \Livewire\Livewire::actingAs($this->adminUser)->test(\App\Livewire\PuntoVenta::class)
+            ->set('cliente_id', $this->cliente->id)->set('vendedor_id', $vendedor->id)->set('bodega_id', $this->bodega->id)
+            ->set('tipo_documento', 'TL')->set('condicion_operacion', '2')
+            ->set('condicion_credito_id', $this->condicionSinInteres->id)
+            ->call('agregarProducto', $this->producto->id);
+        $pos->call('facturar')->assertSee('El cliente ya tiene un crédito activo o pendiente de pago.');
+        $this->assertDatabaseCount('ventas', 0);
+        $this->assertDatabaseCount('movimientos_inventario', 0);
+        $this->assertEquals(100, $this->producto->fresh()->stock_total);
+        $pos->set('condicion_operacion', '1')->call('facturar')->assertRedirect();
+        $this->assertDatabaseCount('creditos', 1);
+        $this->assertEquals(99, $this->producto->fresh()->stock_total);
+    }
+
+    public function test_permite_nueva_solicitud_despues_de_liquidar_y_rechazar(): void
+    {
+        $servicio = app(CreditoService::class);
+        $credito = $this->creditoParaVerificar('vigente');
+        $servicio->generarPlanPago($credito);
+        $servicio->procesarPago($credito, ['monto' => 200]);
+        $this->assertSame('cancelado', $credito->fresh()->estado);
+        $pendiente = $servicio->crearCreditoDesdeVenta($this->ventaParaVerificar(), $this->solicitudParaVerificar());
+        $servicio->rechazarCredito($pendiente, 'Solicitud rechazada para la prueba.', $this->adminUser->id);
+        $nuevo = $servicio->crearCreditoDesdeVenta($this->ventaParaVerificar(), $this->solicitudParaVerificar());
+        $this->assertSame('pendiente_aprobacion', $nuevo->estado);
+    }
+
+    public function test_aprobacion_de_solicitud_historica_no_abre_otro_credito_simultaneo(): void
+    {
+        $this->creditoParaVerificar('vigente');
+        $pendiente = $this->creditoParaVerificar('pendiente_aprobacion');
+        $this->actingAs($this->adminUser)->post(route('creditos.aprobar', $pendiente), [
+            'motivo' => 'Revisión de la solicitud anterior.',
+        ])->assertSessionHasErrors('aprobacion_error');
+        $this->assertSame('pendiente_aprobacion', $pendiente->fresh()->estado);
+        $this->assertDatabaseCount('cuotas', 0);
+    }
+
+    public function test_excedente_reduce_capital_sin_adelantar_cargos_de_la_siguiente_cuota(): void
+    {
+        $this->travelTo(Carbon::parse('2026-06-01 12:00:00'));
+        $credito = $this->creditoParaVerificar('vigente');
+        $credito->update(['tasa_interes_anual' => 36.5]);
+        $servicio = app(CreditoService::class);
+        $servicio->generarPlanPago($credito);
+        $fechas = $credito->cuotas()->pluck('fecha_vencimiento')->all();
+        $this->travel(10)->days();
+
+        $pago = $servicio->procesarPago($credito, ['monto' => 110]);
+        $this->assertSame('1.00', $pago->pago_interes);
+        $this->assertSame('109.00', $pago->abono_capital);
+        $this->assertSame('91.00', $credito->fresh()->saldo_actual);
+        $segunda = $credito->cuotas()->where('numero_cuota', 2)->firstOrFail();
+        $this->assertSame('9.00', $segunda->aplicacionesPago()->sole()->abono_capital);
+        $this->assertSame('0.00', $segunda->aplicacionesPago()->sole()->pago_interes);
+        $this->assertEquals($fechas, $credito->cuotas()->pluck('fecha_vencimiento')->all());
+        $this->assertDatabaseCount('refinanciamientos', 0);
+
+        $this->travel(10)->days();
+        app(DevengoCreditoService::class)->actualizar($credito);
+        $this->assertSame('1.91', $segunda->fresh()->interes);
+        $this->assertEquals(92.91, $segunda->fresh()->saldo_por_pagar);
+        $this->travelBack();
+    }
+
+    public function test_excedente_despues_de_dos_cuotas_exigibles_abona_capital_de_la_siguiente(): void
+    {
+        $this->travelTo(Carbon::parse('2026-06-01 12:00:00'));
+        $credito = $this->creditoParaVerificar('vigente');
+        $credito->update(['monto_original' => 300, 'saldo_actual' => 300, 'numero_cuotas' => 3,
+            'fecha_primera_cuota' => '2026-06-05', 'tasa_interes_anual' => 36.5, 'tasa_mora_mensual' => 0]);
+        $servicio = app(CreditoService::class);
+        $servicio->generarPlanPago($credito);
+        $this->travelTo(Carbon::parse('2026-08-01 12:00:00'));
+
+        $pago = $servicio->procesarPago($credito, ['monto' => 230]);
+        $this->assertSame('12.20', $pago->pago_interes);
+        $this->assertSame('217.80', $pago->abono_capital);
+        $cuotas = $credito->cuotas()->orderBy('numero_cuota')->get();
+        $this->assertSame(['pagada', 'pagada', 'parcial'], $cuotas->pluck('estado')->all());
+        $this->assertSame('17.80', $cuotas[2]->aplicacionesPago()->sole()->abono_capital);
+        $this->assertSame('82.20', $credito->fresh()->saldo_actual);
+        $this->travelBack();
+    }
+
+    public function test_liquidacion_anticipada_cubre_capital_y_solo_interes_devengado(): void
+    {
+        $this->travelTo(Carbon::parse('2026-06-01 12:00:00'));
+        $credito = $this->creditoParaVerificar('vigente');
+        $credito->update(['tasa_interes_anual' => 36.5]);
+        $servicio = app(CreditoService::class);
+        $servicio->generarPlanPago($credito);
+        $this->travel(10)->days();
+
+        try {
+            $servicio->procesarPago($credito, ['monto' => 202.01]);
+            $this->fail('Se aceptó un monto superior a la liquidación.');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString('excede la deuda exigible', $e->getMessage());
+        }
+        $this->assertDatabaseCount('pagos', 0);
+
+        $pago = $servicio->procesarPago($credito, ['monto' => 202]);
+        $this->assertSame('200.00', $pago->abono_capital);
+        $this->assertSame('2.00', $pago->pago_interes);
+        $this->assertSame('cancelado', $credito->fresh()->estado);
+        $this->assertSame(0, $credito->cuotas()->pendientes()->count());
+        $this->travelBack();
     }
 
     /** 1. Creación de una venta al crédito con su crédito asociado */

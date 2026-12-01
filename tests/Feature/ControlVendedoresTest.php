@@ -137,9 +137,9 @@ class ControlVendedoresTest extends TestCase
         $this->venta(false, 100)->update(['tipo_documento' => '05']);
         $this->venta(false, 100)->update(['tipo_documento' => '06']);
         $this->condicion->update(['monto_auto_aprobado' => 0]);
-        $pendiente = $this->venta(true, 100)->credito;
         $rechazado = $this->venta(true, 100)->credito;
         app(CreditoService::class)->rechazarCredito($rechazado, 'Rechazado por capacidad insuficiente', $this->admin->id);
+        $pendiente = $this->venta(true, 100)->credito;
         $this->assertSame('pendiente_aprobacion', $pendiente->estado);
         $r = $this->resumen($this->a);
         $this->assertEquals(88.50, $r['ventas']);
@@ -170,7 +170,10 @@ class ControlVendedoresTest extends TestCase
     public function test_cartera_vencida_se_deriva_de_cuotas_y_no_de_un_estado_o_dias_desactualizados(): void
     {
         $primero = Carbon::withTestNow(today()->subDays(45), fn () => $this->venta(true)->credito);
-        $segundo = Carbon::withTestNow(today()->subDays(45), fn () => $this->venta(true)->credito);
+        // Cartera histórica del mismo cliente, importada antes de exigir un solo crédito abierto.
+        $segundo = $primero->replicate();
+        $segundo->fill(['numero' => Credito::generarNumero(), 'venta_id' => null])->save();
+        app(CreditoService::class)->generarPlanPago($segundo);
         $this->pago($primero, 25);
         app(IncobrableService::class)->declararIncobrable($segundo, 'Sin recuperación después de gestiones documentadas', $this->admin->id);
         $this->assertGreaterThan(0, $primero->fresh()->dias_mora);

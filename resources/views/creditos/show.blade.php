@@ -747,6 +747,9 @@
                         <label class="form-label">Monto a Recibir ($)</label>
                         <input type="number" step="0.01" name="monto" class="form-input" required
                             value="{{ old('monto', number_format($credito->cuota_pendiente?->saldo_por_pagar ?? 0, 2, '.', '')) }}" min="0.01" max="999999999999.99">
+                        @if($credito->calculo_interes === 'diario' || (float) $credito->tasa_interes_anual === 0.0)
+                            <p class="form-hint">El excedente, después de cubrir la primera cuota pendiente y las cuotas exigibles, reduce el capital de las siguientes cuotas del mismo crédito.</p>
+                        @endif
                     </div>
                     <div class="form-group">
                         <label class="form-label">Forma de Pago</label>

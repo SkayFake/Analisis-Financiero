@@ -207,7 +207,7 @@ class CorreccionesIntegridadTest extends TestCase
         $user = $this->usuario(['facturacion.emitir']);
         Livewire::actingAs($user)->test(PuntoVenta::class)->set('vendedor_id', Vendedor::firstOrCreate(['codigo' => 'REV-VND'], ['nombre' => 'Vendedor revisión', 'activo' => true])->id)
             ->set('tipo_documento', 'TL')->set('bodega_id', $bodega->id)->set('detalles', [$linea])
-            ->call('facturar')->assertHasErrors(['detalles.0.cantidad'])->assertSee('Revise los datos de la venta:');
+            ->call('facturar')->assertHasErrors(['detalles.0.cantidad'])->assertSee('Revise los datos de la venta');
         try {
             app(FacturacionService::class)->procesarVenta(['tipo_documento' => 'TL', 'condicion_operacion' => '1', 'bodega_id' => $bodega->id], [$linea], $user->id);
             $this->fail('El servicio aceptó una cantidad negativa.');
@@ -314,6 +314,7 @@ class CorreccionesIntegridadTest extends TestCase
         Queue::fake();
         [$bodega, $producto, $linea] = $this->carrito();
         $base = $this->credito();
+        $base->update(['estado' => 'rechazado']);
         $user = $this->usuario(['facturacion.emitir', 'creditos.create', 'creditos.view', 'cobros.process']);
         Livewire::actingAs($user)->test(PuntoVenta::class)->set('vendedor_id', Vendedor::firstOrCreate(['codigo' => 'REV-VND'], ['nombre' => 'Vendedor revisión', 'activo' => true])->id)
             ->set('tipo_documento', '03')->set('condicion_operacion', '2')

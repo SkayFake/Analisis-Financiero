@@ -16,8 +16,11 @@ use App\Rules\DuiSalvador;
 use App\Rules\TelefonoSalvador;
 use App\Support\DatosSalvador;
 use Carbon\Carbon;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 /**
@@ -128,6 +131,11 @@ class CreditoService
             return $faltantes;
         }
 
+        $expedientes = app(ExpedienteService::class);
+        if ($expedientes->soloEstadoResultados($credito)) {
+            return $expedientes->faltantes($credito);
+        }
+
         if ($condicion->requiere_dui) {
             $cliente = $credito->cliente;
             if (! $cliente || ! app(ExpedienteService::class)->identidad($cliente)['dui_valido']) {
@@ -145,7 +153,7 @@ class CreditoService
         }
 
         if ($credito->expediente_requerido) {
-            $faltantes = array_merge($faltantes, app(ExpedienteService::class)->faltantes($credito));
+            $faltantes = array_merge($faltantes, $expedientes->faltantes($credito));
         }
 
         return $faltantes;
@@ -156,7 +164,7 @@ class CreditoService
      *
      * @param  Venta  $venta  Venta con condicion_operacion='2'
      */
-    public function crearCreditoDesdeVenta(Venta $venta, array $condiciones): Credito
+    public function crearCreditoDesdeVenta(Venta $venta, array $condiciones, ?User $solicitante = null): Credito
     {
         $condiciones = DatosSalvador::normalizar($condiciones);
         Validator::make($condiciones, [
@@ -169,7 +177,7 @@ class CreditoService
             'fiadores' => 'prohibited',
         ])->validate();
 
-        return DB::transaction(function () use ($venta, $condiciones) {
+        return DB::transaction(function () use ($venta, $condiciones, $solicitante) {
             // Bloqueo pesimista para evitar carreras y créditos duplicados
             $ventaLocked = Venta::where('id', $venta->id)->lockForUpdate()->firstOrFail();
 
@@ -186,7 +194,20 @@ class CreditoService
             }
 
             $condicion = CondicionCredito::findOrFail($condiciones['condicion_credito_id']);
-            $cliente = Cliente::findOrFail($ventaLocked->cliente_id);
+            // Serializa solicitudes de distintas facturas y la aprobación para el mismo cliente.
+            $cliente = Cliente::whereKey($ventaLocked->cliente_id)->lockForUpdate()->firstOrFail();
+            $this->validarSinOtroCredito($cliente, incluirSolicitudes: true);
+            $expedienteRequerido = (bool) config('expedientes.exigir_creditos_nuevos', true);
+            $soloPdf = app(ExpedienteService::class)->requiereEstadoResultados($cliente);
+            $archivo = $condiciones['estado_resultados_pdf'] ?? null;
+            if ($soloPdf && (! empty($condiciones['fiador']) || ! $archivo instanceof UploadedFile)) {
+                throw ValidationException::withMessages(! empty($condiciones['fiador'])
+                    ? ['fiador' => 'La solicitud de persona jurídica no admite fiador.']
+                    : ['estado_resultados_pdf' => 'Adjunte el estado de resultados en PDF.']);
+            }
+            if (! $soloPdf && $archivo !== null) {
+                throw ValidationException::withMessages(['estado_resultados_pdf' => 'Este campo solo corresponde a una solicitud de persona jurídica.']);
+            }
             $vendedorId = $condiciones['vendedor_id'] ?? $ventaLocked->vendedor_id ?? $cliente->vendedor_id;
             if ($vendedorId !== null && (! is_scalar($vendedorId) || ! ctype_digit((string) $vendedorId)
                 || ! Vendedor::whereKey($vendedorId)->where('activo', true)->sharedLock()->first())) {
@@ -233,7 +254,6 @@ class CreditoService
 
             $esClienteFrecuente = $this->esClienteFrecuente($cliente, $condicion);
 
-            $expedienteRequerido = (bool) config('expedientes.exigir_creditos_nuevos', true);
             $autoAprobado = ! $expedienteRequerido && $requisitosCompletos
                 && $esClienteFrecuente
                 && $montoFactura <= (float) $condicion->monto_auto_aprobado;
@@ -320,8 +340,36 @@ class CreditoService
                     $credito->only(['numero', 'venta_id', 'vendedor_id', 'vendedor_origen_id', 'monto_original', 'estado']), 'Asignación inicial del crédito comercial', auth()->user());
             }
 
+            if ($soloPdf) {
+                $solicitante ??= auth()->user();
+                abort_unless($solicitante instanceof User, 403);
+                try {
+                    $documento = app(ExpedienteService::class)->subir($cliente, $credito, null, $archivo, [
+                        'categoria' => ExpedienteService::ESTADO_RESULTADOS,
+                    ], $solicitante);
+                } catch (ValidationException $e) {
+                    throw ValidationException::withMessages([
+                        'estado_resultados_pdf' => collect($e->errors())->flatten()->first(),
+                    ]);
+                }
+                DB::afterRollBack(fn () => Storage::disk('expedientes')->delete($documento->ruta));
+                $credito->setRelation('estadoResultadosAdjunto', $documento);
+            }
+
             return $credito;
         });
+    }
+
+    private function validarSinOtroCredito(Cliente $cliente, bool $incluirSolicitudes = false): void
+    {
+        $abiertos = ['aprobado', 'vigente', 'vencido', 'incobrable'];
+        if ($cliente->creditos()->withTrashed()->whereIn('estado', $abiertos)->exists()) {
+            throw new InvalidArgumentException('El cliente ya tiene un crédito activo o pendiente de pago. Debe liquidarlo antes de obtener otro.');
+        }
+
+        if ($incluirSolicitudes && $cliente->creditos()->where('estado', 'pendiente_aprobacion')->exists()) {
+            throw new InvalidArgumentException('El cliente ya tiene una solicitud de crédito pendiente de aprobación.');
+        }
     }
 
     /**
@@ -439,12 +487,14 @@ class CreditoService
     public function aprobarCredito(Credito $credito, string $motivo, ?int $usuarioId = null): Credito
     {
         return DB::transaction(function () use ($credito, $motivo, $usuarioId) {
-            Cliente::whereKey($credito->cliente_id)->lockForUpdate()->firstOrFail();
+            $cliente = Cliente::whereKey($credito->cliente_id)->lockForUpdate()->firstOrFail();
             $credito = Credito::where('id', $credito->id)->lockForUpdate()->firstOrFail();
 
             if ($credito->estado !== 'pendiente_aprobacion') {
                 throw new InvalidArgumentException('Solo se pueden aprobar créditos en estado pendiente_aprobacion.');
             }
+
+            $this->validarSinOtroCredito($cliente);
 
             if ($credito->calculo_interes === 'diario') {
                 $condicion = clone $credito->condicionCredito;
@@ -466,7 +516,9 @@ class CreditoService
                     'cliente' => $expedientes->identidad($credito->cliente),
                     'fiadores' => $credito->fiadores()->get()->toArray(),
                 ], $motivo, User::find($usuarioId ?? auth()->id()));
-                $credito->dui_verificado = $expedientes->identidad($credito->cliente)['dui_valido'];
+                if (! $expedientes->soloEstadoResultados($credito)) {
+                    $credito->dui_verificado = $expedientes->identidad($credito->cliente)['dui_valido'];
+                }
             }
 
             $credito->update([
@@ -506,7 +558,8 @@ class CreditoService
 
     /**
      * Procesa un pago sobre el crédito, distribuyéndolo entre las cuotas pendientes.
-     * Orden estricto: mora → interés → capital sobre cuotas en orden de vencimiento.
+     * La primera cuota pendiente y las cuotas exigibles se cubren en orden de vencimiento
+     * (mora, interés, capital). El excedente reduce primero el capital de las cuotas posteriores.
      *
      * @param  array  $datos  ['monto', 'forma_pago', 'fecha_pago', 'referencia', 'observaciones', 'recibido_por']
      */
@@ -553,9 +606,10 @@ class CreditoService
 
             // Calcular deuda total exigible (suma de conceptos pendientes de todas las cuotas)
             $totalDeudaPendiente = 0.0;
+            $totalPrioritario = 0.0;
             $cuotasDetalle = [];
 
-            foreach ($cuotas as $c) {
+            foreach ($cuotas as $indice => $c) {
                 $moraPagada = round((float) $c->aplicacionesPago()->sum('pago_mora'), 2);
                 $interesPagado = round((float) $c->aplicacionesPago()->sum('pago_interes'), 2);
                 $capitalPagado = round((float) $c->aplicacionesPago()->sum('abono_capital'), 2);
@@ -566,6 +620,8 @@ class CreditoService
                 $totalPendienteCuota = round($moraPendiente + $interesPendiente + $capitalPendiente, 2);
 
                 $totalDeudaPendiente = round($totalDeudaPendiente + $totalPendienteCuota, 2);
+                $cubrirCargosPrimero = $indice === 0 || $c->fecha_vencimiento->lte($fechaPago);
+                $totalPrioritario = round($totalPrioritario + ($cubrirCargosPrimero ? $totalPendienteCuota : $capitalPendiente), 2);
 
                 $cuotasDetalle[] = [
                     'model' => $c,
@@ -575,6 +631,7 @@ class CreditoService
                     'mora_pagada_prev' => $moraPagada,
                     'interes_pagado_prev' => $interesPagado,
                     'capital_pagado_prev' => $capitalPagado,
+                    'cubrir_cargos_primero' => $cubrirCargosPrimero,
                 ];
             }
 
@@ -592,7 +649,9 @@ class CreditoService
                 ));
             }
 
-            $remPagar = $montoPago;
+            // Solo se alcanzan los cargos ya devengados de cuotas futuras si alcanza para cubrir todo el capital.
+            $restanteCargosPosteriores = max(0.0, round($montoPago - $totalPrioritario, 2));
+            $remPagar = round($montoPago - $restanteCargosPosteriores, 2);
             $pagoTotalMora = 0.0;
             $pagoTotalInteres = 0.0;
             $pagoTotalCapital = 0.0;
@@ -600,7 +659,7 @@ class CreditoService
             $primeraCuotaId = $cuotasDetalle[0]['model']->id;
 
             foreach ($cuotasDetalle as $item) {
-                if ($remPagar <= 0) {
+                if ($remPagar <= 0 && $restanteCargosPosteriores <= 0) {
                     break;
                 }
 
@@ -609,15 +668,15 @@ class CreditoService
                 $intPend = $item['interes_pendiente'];
                 $capPend = $item['capital_pendiente'];
 
-                // 1. Aplicar a Mora
-                $aplMora = min($remPagar, $moraPend);
-                $remPagar = round($remPagar - $aplMora, 2);
+                $disponibleCargos = $item['cubrir_cargos_primero'] ? $remPagar : $restanteCargosPosteriores;
+                $aplMora = min($disponibleCargos, $moraPend);
+                $aplInteres = min(round($disponibleCargos - $aplMora, 2), $intPend);
+                if ($item['cubrir_cargos_primero']) {
+                    $remPagar = round($remPagar - $aplMora - $aplInteres, 2);
+                } else {
+                    $restanteCargosPosteriores = round($restanteCargosPosteriores - $aplMora - $aplInteres, 2);
+                }
 
-                // 2. Aplicar a Interés
-                $aplInteres = min($remPagar, $intPend);
-                $remPagar = round($remPagar - $aplInteres, 2);
-
-                // 3. Aplicar a Capital
                 $aplCapital = min($remPagar, $capPend);
                 $remPagar = round($remPagar - $aplCapital, 2);
 

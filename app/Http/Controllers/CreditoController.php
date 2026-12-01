@@ -69,8 +69,9 @@ class CreditoController extends Controller
             ->get();
 
         // Si se pre-seleccionó una venta desde el listado
-        $ventaPreseleccionada = $request->filled('venta_id')
-            ? Venta::with(['cliente', 'detalles.producto'])->find($request->venta_id)
+        $ventaId = $request->old('venta_id', $request->query('venta_id'));
+        $ventaPreseleccionada = is_scalar($ventaId) && ctype_digit((string) $ventaId)
+            ? Venta::with(['cliente', 'detalles.producto'])->find($ventaId)
             : null;
 
         return view('creditos.create', compact(
@@ -100,6 +101,7 @@ class CreditoController extends Controller
             'dui_verificado'        => 'boolean',
             'referencia_verificada' => 'boolean',
             'observaciones'         => 'nullable|string|max:2000',
+            'estado_resultados_pdf' => 'nullable|file|max:'.config('expedientes.max_kb'),
         ] + ReglasFormulario::fiador(), [
             'venta_id.required'              => 'Debe seleccionar la factura de origen del crédito.',
             'condicion_credito_id.required'  => 'Debe seleccionar las condiciones de crédito.',
