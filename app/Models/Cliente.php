@@ -159,11 +159,14 @@ class Cliente extends Model
     public function obtenerAuxiliar(): \Illuminate\Support\Collection
     {
         $movimientos = collect();
+        $bajas = collect();
 
         // 1. Créditos / Ventas a crédito (Cargos)
-        $creditos = $this->creditos()->with(['venta', 'condicionCredito'])->get();
+        $creditos = $this->creditos()->with(['venta', 'cesionDefinitiva.operacion'])->get();
+        $pagos = Pago::whereIn('credito_id', $creditos->pluck('id'))->with('credito')->get();
+        $pagosPorCredito = $pagos->groupBy('credito_id');
         foreach ($creditos as $c) {
-            $fecha = $c->fecha_solicitud ?? $c->created_at->toDateString();
+            $fecha = $c->fecha_solicitud?->toDateString() ?? $c->created_at->toDateString();
             $movimientos->push([
                 'fecha' => $fecha,
                 'tipo' => 'VENTA_CREDITO',
@@ -175,27 +178,40 @@ class Cliente extends Model
                 'created_at' => $c->created_at,
             ]);
 
-            // Intereses pactados/devengados si aplican
-            if ((float) $c->interes_acumulado > 0) {
+            $cesion = $c->cesionDefinitiva;
+            $cargosFinancieros = (float) $c->interes_acumulado;
+            if ($cesion) {
+                // Los conceptos financieros del crédito cedido se reconstruyen al corte con su saldo y recibos.
+                $financierosPagados = $pagosPorCredito->get($c->id, collect())
+                    ->sum(fn ($p) => (float) $p->monto_total - (float) $p->abono_capital);
+                $cargosFinancieros = round((float) $cesion->nominal - (float) $cesion->snapshot['saldo_capital'] + $financierosPagados, 2);
+                $bajas->push([
+                    'fecha' => $cesion->operacion->fecha_operacion->toDateString(),
+                    'tipo' => 'CESION_CARTERA',
+                    'concepto' => "Baja por venta de cartera del crédito {$c->numero}",
+                    'referencia' => "CES-{$cesion->operacion_id}",
+                    'cargo' => 0.00,
+                    'abono' => (float) $cesion->nominal,
+                    'credito_id' => $c->id,
+                    'created_at' => $cesion->operacion->created_at,
+                ]);
+            }
+
+            if ($cargosFinancieros > 0) {
                 $movimientos->push([
                     'fecha' => $fecha,
                     'tipo' => 'INTERES_CARGO',
-                    'concepto' => "Intereses pactados crédito {$c->numero}",
+                    'concepto' => $cesion ? "Cargos financieros al corte de {$c->numero}" : "Intereses pactados crédito {$c->numero}",
                     'referencia' => $c->numero,
-                    'cargo' => (float) $c->interes_acumulado,
+                    'cargo' => $cargosFinancieros,
                     'abono' => 0.00,
                     'credito_id' => $c->id,
-                    'created_at' => $c->created_at->copy()->addSecond(),
+                    'created_at' => $c->created_at,
                 ]);
             }
         }
 
         // 2. Pagos recibidos (Abonos)
-        $pagos = Pago::whereIn('credito_id', $creditos->pluck('id'))
-            ->with('credito')
-            ->orderBy('fecha_pago')
-            ->get();
-
         foreach ($pagos as $p) {
             $movimientos->push([
                 'fecha' => $p->fecha_pago->toDateString(),
@@ -215,7 +231,7 @@ class Cliente extends Model
         }
 
         // Ordenar cronológicamente y calcular saldo progresivo
-        $ordenados = $movimientos->sortBy([
+        $ordenados = $movimientos->concat($bajas)->sortBy([
             ['fecha', 'asc'],
             ['created_at', 'asc'],
         ])->values();

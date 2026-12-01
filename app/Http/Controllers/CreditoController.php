@@ -24,7 +24,7 @@ class CreditoController extends Controller
         Gate::authorize('viewAny', Credito::class);
         $request->validate([
             'buscar' => 'nullable|string|max:150',
-            'estado' => 'nullable|string|in:pendiente_aprobacion,aprobado,vigente,vencido,incobrable,cancelado,rechazado,refinanciado,embargado',
+            'estado' => 'nullable|string|in:pendiente_aprobacion,aprobado,vigente,vencido,incobrable,cancelado,rechazado,refinanciado,embargado,cedido',
         ]);
 
         $query = Credito::with(['cliente', 'venta', 'condicionCredito', 'vendedor']);
@@ -187,10 +187,13 @@ class CreditoController extends Controller
             ? $this->creditoService->obtenerRequisitosFaltantes($credito)
             : [];
 
-        $secuencia = app(\App\Services\CobranzaSecuenciaService::class)->obtenerOSincronizar($credito);
+        $secuencia = $credito->estado === 'cedido'
+            ? null : app(\App\Services\CobranzaSecuenciaService::class)->obtenerOSincronizar($credito);
         $evaluacionCincoC = app(\App\Services\EvaluacionCincoCService::class)->evaluar($credito->cliente, $credito);
+        $enGestionExterna = $credito->estado === 'incobrable'
+            && $credito->cuentasIncobrables()->where('abierta', true)->whereHas('gestionExterna')->exists();
 
-        return view('creditos.show', compact('credito', 'requisitosFaltantes', 'secuencia', 'evaluacionCincoC'));
+        return view('creditos.show', compact('credito', 'requisitosFaltantes', 'secuencia', 'evaluacionCincoC', 'enGestionExterna'));
     }
 
     /**

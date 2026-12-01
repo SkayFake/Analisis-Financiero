@@ -62,6 +62,11 @@ class CobranzaSecuenciaService
         }
 
         return DB::transaction(function () use ($credito, $nuevaEtapa, $motivo, $actor, $agenciaNombre, $expedienteLegal) {
+            $credito = Credito::whereKey($credito->id)->lockForUpdate()->firstOrFail();
+            if ($credito->estado === 'cedido') {
+                throw new InvalidArgumentException('La gestión interna terminó con la venta del crédito.');
+            }
+
             $secuencia = $this->obtenerOSincronizar($credito);
 
             $estado = match ($nuevaEtapa) {

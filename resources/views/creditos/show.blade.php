@@ -1,7 +1,9 @@
 <x-app-layout>
     <x-slot name="title">Crédito {{ $credito->numero }}</x-slot>
     @include('components.errores-validacion')
-    @if($credito->calculo_interes === 'diario')
+    @if($credito->estado === 'cedido')
+        <p class="page-subtitle">Crédito dado de baja por venta de cartera. El plan y los recibos muestran los movimientos históricos.</p>
+    @elseif($credito->calculo_interes === 'diario')
         <p class="page-subtitle">El plan muestra capital e intereses devengados, sin intereses de períodos futuros. Último cálculo: {{ $credito->fecha_ultimo_devengo?->format('d/m/Y') ?? 'pendiente' }}. Al registrar un pago se actualizan los importes hasta su fecha.</p>
     @endif
 
@@ -24,6 +26,7 @@
                         'cancelado'  => 'neutral',
                         'rechazado'  => 'danger',
                         'refinanciado' => 'info',
+                        'cedido' => 'neutral',
                     ];
                     $labels = [
                         'pendiente_aprobacion' => 'PENDIENTE APROBACIÓN',
@@ -34,6 +37,7 @@
                         'cancelado'  => 'CANCELADO',
                         'rechazado'  => 'RECHAZADO',
                         'refinanciado' => 'REFINANCIADO',
+                        'cedido' => 'CEDIDO',
                     ];
                 @endphp
                 <span class="badge badge-{{ $colors[$credito->estado] ?? 'neutral' }}">
@@ -678,7 +682,9 @@
         </div>
         @endif
     @endcan
-    @can('reactivate', $credito)
+    @if($enGestionExterna)
+        <div class="card" style="margin-top: 1.5rem;"><p class="card-body">Crédito en gestión externa. Finaliza el encargo en Cartera de cuentas incobrables para reactivar el cobro interno.</p></div>
+    @elseif(Gate::allows('reactivate', $credito))
         <div class="card" style="margin-top: 1.5rem;"><div class="card-body">
             <h3>Reactivar crédito para cobro</h3>
             <p>Se conserva el saldo, los pagos y el plan de cuotas. El traslado permanece en el historial de incobrables.</p>
@@ -689,7 +695,7 @@
                 <button type="submit" class="btn btn-primary">Confirmar reactivación</button>
             </form>
         </div></div>
-    @endcan
+    @endif
 
     @can('declareUncollectible', $credito)
     <div id="modalIncobrable" class="modal-overlay" style="display: none;">
@@ -715,6 +721,7 @@
     </div>
     @endcan
 
+    @can('processPayment', $credito)
     {{-- Modal: Registrar Pago --}}
     <div id="modalPago" class="modal-overlay" style="display: none;">
         <div class="modal modal-formulario modal-formulario--positivo" role="dialog" aria-labelledby="modal-pago-titulo">
@@ -772,6 +779,8 @@
             </form>
         </div>
     </div>
+
+    @endcan
 
     {{-- Modal: Aprobar Crédito --}}
     @if($credito->estado === 'pendiente_aprobacion')

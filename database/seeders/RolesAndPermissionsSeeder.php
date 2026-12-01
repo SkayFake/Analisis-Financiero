@@ -34,7 +34,7 @@ class RolesAndPermissionsSeeder extends Seeder
 
         // Incobrables
         $incobrablePermisos = [
-            'incobrables.view', 'incobrables.classify', 'incobrables.reactivate',
+            'incobrables.view', 'incobrables.classify', 'incobrables.reactivate', 'incobrables.ceder',
         ];
 
         // Inventarios (futuro)

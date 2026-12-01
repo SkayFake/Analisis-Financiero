@@ -261,8 +261,11 @@ class IncobrablesYRecibosTest extends TestCase
         $credito = $this->credito();
         $credito->update(['estado' => 'incobrable']);
         $migracion = require database_path('migrations/2026_10_30_000000_create_cuentas_incobrables_table.php');
+        $migracionCesiones = require database_path('migrations/2026_12_01_000001_create_operaciones_cartera.php');
+        $migracionCesiones->down();
         $migracion->down();
         $migracion->up();
+        $migracionCesiones->up();
         $registro = CuentaIncobrable::firstOrFail();
         $this->assertSame($credito->id, $registro->credito_id);
         $this->assertNull($registro->declarado_at);

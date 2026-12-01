@@ -63,6 +63,11 @@ class CreditoPolicy
         return $user->can('incobrables.view') || $user->hasRole('super-admin');
     }
 
+    public function cedeIncobrables(User $user): bool
+    {
+        return $user->hasRole('super-admin') || ($this->viewIncobrables($user) && $user->can('incobrables.ceder'));
+    }
+
     public function declareUncollectible(User $user, Credito $credito): bool
     {
         return ($user->can('incobrables.classify') || $user->hasRole('super-admin'))

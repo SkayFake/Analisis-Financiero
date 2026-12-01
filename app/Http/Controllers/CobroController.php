@@ -11,6 +11,7 @@ use App\Services\IncobrableService;
 use App\Services\MetricasCobroService;
 use App\Support\Acceso;
 use Illuminate\Http\Request;
+use InvalidArgumentException;
 
 class CobroController extends Controller
 {
@@ -74,14 +75,18 @@ class CobroController extends Controller
             'expediente_legal_referencia' => 'nullable|string|max:150',
         ]);
 
-        $secuenciaService->escalar(
-            $credito,
-            $request->etapa_destino,
-            $request->motivo,
-            $request->user(),
-            $request->agencia_nombre,
-            $request->expediente_legal_referencia
-        );
+        try {
+            $secuenciaService->escalar(
+                $credito,
+                $request->etapa_destino,
+                $request->motivo,
+                $request->user(),
+                $request->agencia_nombre,
+                $request->expediente_legal_referencia
+            );
+        } catch (InvalidArgumentException $e) {
+            return back()->withErrors(['etapa_destino' => $e->getMessage()]);
+        }
 
         return redirect()->back()->with(
             'success',

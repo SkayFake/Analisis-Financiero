@@ -14,6 +14,10 @@ class ConciliacionPagosService
     {
         return DB::transaction(function () use ($credito) {
             $credito = Credito::withTrashed()->whereKey($credito->id)->lockForUpdate()->firstOrFail();
+            if ($credito->estado === 'cedido') {
+                return 0;
+            }
+
             $pagos = $credito->pagos()->with('aplicaciones')->orderBy('id')->lockForUpdate()->get();
             $historicos = $pagos->filter(fn ($pago) => $pago->aplicaciones->isEmpty());
             if ($historicos->isEmpty()) {

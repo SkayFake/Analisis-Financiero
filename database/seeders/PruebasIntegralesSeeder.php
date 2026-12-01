@@ -128,7 +128,7 @@ class PruebasIntegralesSeeder extends Seeder
         $permisos = [
             'clientes.view', 'clientes.create', 'clientes.edit', 'clientes.delete',
             'creditos.view', 'creditos.create', 'creditos.approve', 'creditos.manage', 'creditos.refinanciar', 'creditos.embargar',
-            'cobros.view', 'cobros.process', 'cobros.manage', 'incobrables.view', 'incobrables.classify', 'incobrables.reactivate',
+            'cobros.view', 'cobros.process', 'cobros.manage', 'incobrables.view', 'incobrables.classify', 'incobrables.reactivate', 'incobrables.ceder',
             'inventario.view', 'inventario.create', 'inventario.edit', 'inventario.delete',
             'facturacion.view', 'facturacion.emitir', 'facturacion.anular', 'facturacion.modificar_precio',
             'activos.view', 'activos.create', 'activos.edit', 'activos.baja',
@@ -142,7 +142,7 @@ class PruebasIntegralesSeeder extends Seeder
         }
         $roles = [
             'admin' => $permisos,
-            'gerente' => ['clientes.view', 'creditos.view', 'creditos.create', 'creditos.approve', 'creditos.manage', 'cobros.view', 'cobros.process', 'cobros.manage', 'incobrables.view', 'incobrables.classify', 'incobrables.reactivate'],
+            'gerente' => ['clientes.view', 'creditos.view', 'creditos.create', 'creditos.approve', 'creditos.manage', 'cobros.view', 'cobros.process', 'cobros.manage', 'incobrables.view', 'incobrables.classify', 'incobrables.reactivate', 'incobrables.ceder'],
             'cobros' => ['clientes.view', 'creditos.view', 'cobros.view', 'cobros.process', 'incobrables.view'],
             'facturacion' => ['facturacion.view', 'facturacion.emitir', 'clientes.view', 'creditos.view', 'inventario.view'],
             'inventario' => ['inventario.view', 'inventario.create', 'inventario.edit'],
