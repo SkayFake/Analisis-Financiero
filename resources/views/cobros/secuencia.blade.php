@@ -23,29 +23,29 @@
     </div>
 
     {{-- Banner de Etapas Oficiales de la Secuencia --}}
-    <div class="card mb-4" style="margin-bottom: 1.5rem; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #ffffff;">
-        <div class="card-body" style="padding: 1.5rem;">
-            <div style="font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 1px; color: #94a3b8; margin-bottom: 0.75rem; font-weight: 700;">
+    <div class="card sequence-guide-card">
+        <div class="card-body sequence-guide-body">
+            <div class="sequence-guide-title">
                 Flujo de Escalamiento Progresivo según Política
             </div>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; align-items: stretch;">
+            <div class="sequence-stage-grid">
                 @foreach($etapas as $key => $info)
-                    <div style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: var(--radius-md); padding: 1rem; position: relative;">
-                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
-                            <span style="font-size: 0.75rem; font-weight: 800; background: rgba(255, 255, 255, 0.15); padding: 0.2rem 0.5rem; border-radius: 9999px;">
+                    <div class="sequence-stage-card">
+                        <div class="sequence-stage-meta">
+                            <span class="sequence-stage-index">
                                 Etapa {{ $info['orden'] }}
                             </span>
-                            <span style="font-size: 0.75rem; color: #cbd5e1;">
+                            <span class="sequence-stage-days">
                                 {{ $info['dias_mora_sugeridos'] }}
                             </span>
                         </div>
-                        <div style="font-weight: 700; font-size: 1rem; color: #ffffff; margin-bottom: 0.25rem;">
+                        <div class="sequence-stage-name">
                             {{ $info['nombre'] }}
                         </div>
-                        <div style="font-size: 0.75rem; color: #94a3b8; line-height: 1.4;">
+                        <div class="sequence-stage-description">
                             {{ $info['descripcion'] }}
                         </div>
-                        <div style="margin-top: 0.75rem; font-size: 0.8125rem; font-weight: 700; color: #38bdf8;">
+                        <div class="sequence-stage-count">
                             {{ $tablero[$key]['total_creditos'] ?? 0 }} créditos en etapa
                         </div>
                     </div>

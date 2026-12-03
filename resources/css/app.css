@@ -2153,3 +2153,479 @@ a:hover {
 .stat-card-value { font-family: var(--font-heading); }
 .modal-title { font-family: var(--font-heading); }
 .sidebar-brand-text { font-family: var(--font-heading); }
+
+/* ─── Cobranza: formulario de emisión de notificaciones ─── */
+.notification-compose-card {
+    overflow: hidden;
+    border-color: var(--neutral-200);
+    box-shadow: 0 14px 34px rgba(31, 41, 55, 0.08);
+}
+
+.notification-compose-card > .card-header {
+    background: linear-gradient(135deg, var(--primary-50), #fff 82%);
+    border-bottom-color: var(--primary-100);
+}
+
+.notification-compose-card .card-title {
+    font-size: 1.0625rem;
+    line-height: 1.4;
+}
+
+.notification-compose-form .form-label {
+    margin-bottom: 0.45rem;
+    color: var(--neutral-800);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.notification-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.9rem;
+    margin-bottom: 1rem;
+}
+
+.notification-form-grid > div,
+.notification-response-grid > div {
+    min-width: 0;
+}
+
+.notification-form-field {
+    margin-bottom: 1rem;
+}
+
+.notification-compose-form .form-control {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    padding: 0.68rem 0.8rem;
+    border: 1px solid var(--neutral-300);
+    border-radius: var(--radius-md);
+    background-color: #fff;
+    color: var(--neutral-900);
+    font-family: inherit;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    box-shadow: 0 1px 2px rgba(31, 41, 55, 0.04);
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background-color var(--transition-fast);
+}
+
+.notification-compose-form .form-control:hover {
+    border-color: var(--neutral-400);
+}
+
+.notification-compose-form .form-control:focus {
+    outline: none;
+    border-color: var(--primary-500);
+    background-color: #fff;
+    box-shadow: 0 0 0 3px rgba(155, 107, 50, 0.15);
+}
+
+.notification-compose-form select.form-control {
+    min-height: 48px;
+    padding: 0.68rem 2.7rem 0.68rem 0.85rem;
+    border-color: var(--neutral-300);
+    border-radius: var(--radius-md);
+    background-color: #fff;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='m5 7.5 5 5 5-5' stroke='%23704B25' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.9rem center;
+    background-size: 1rem;
+    color: var(--neutral-900);
+    font-weight: 600;
+    appearance: none;
+    -webkit-appearance: none;
+    cursor: pointer;
+}
+
+.notification-compose-form select.form-control option {
+    color: var(--neutral-900);
+    background-color: #fff;
+}
+
+.notification-compose-form textarea.form-control {
+    min-height: 132px;
+    line-height: 1.55;
+    resize: vertical;
+}
+
+.notification-compose-form .form-control::placeholder {
+    color: var(--neutral-400);
+    opacity: 1;
+}
+
+.notification-response-panel {
+    margin-bottom: 1.25rem;
+    padding: 1rem;
+    border: 1px solid var(--neutral-200);
+    border-radius: var(--radius-md);
+    background: linear-gradient(145deg, var(--neutral-50), #fff);
+}
+
+.notification-response-heading {
+    margin-bottom: 0.7rem;
+    color: var(--neutral-800);
+    font-size: 0.84rem;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.notification-response-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.notification-promise-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+}
+
+.notification-observation-field {
+    margin-top: 0.8rem;
+    margin-bottom: 0;
+}
+
+.notification-submit-row {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 0.1rem;
+}
+
+.notification-submit-row .btn-primary {
+    min-height: 48px;
+    padding: 0.75rem 1.15rem;
+    border-radius: var(--radius-md);
+    font-weight: 700;
+    box-shadow: 0 5px 14px rgba(126, 76, 27, 0.18);
+    transition: transform var(--transition-fast), box-shadow var(--transition-fast), background-color var(--transition-fast);
+}
+
+.notification-submit-row .btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 7px 18px rgba(126, 76, 27, 0.22);
+}
+
+@media (max-width: 1100px) {
+    .notification-workspace {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 680px) {
+    .notification-form-grid,
+    .notification-response-grid,
+    .notification-promise-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .notification-response-panel {
+        padding: 0.85rem;
+    }
+
+    .notification-submit-row .btn-primary {
+        width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .notification-compose-form .form-control,
+    .notification-submit-row .btn-primary {
+        transition: none;
+    }
+
+    .notification-submit-row .btn-primary:hover {
+        transform: none;
+    }
+}
+
+/* ─── Cobranza: resumen visual de la secuencia ─── */
+.sequence-guide-card {
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+    border-color: var(--primary-100);
+    background: linear-gradient(180deg, #fffdf9 0%, var(--surface-card) 100%);
+    box-shadow: var(--shadow-sm);
+}
+
+.sequence-guide-card::before {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 4px;
+    background: linear-gradient(90deg, var(--primary-700), var(--primary-300));
+    content: "";
+}
+
+.sequence-guide-body {
+    padding: clamp(1rem, 2vw, 1.5rem);
+}
+
+.sequence-guide-title {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    margin-bottom: 1rem;
+    color: var(--primary-800);
+    font-size: 0.76rem;
+    font-weight: 800;
+    letter-spacing: 0.075em;
+    line-height: 1.5;
+    text-transform: uppercase;
+}
+
+.sequence-guide-title::before {
+    width: 0.5rem;
+    height: 0.5rem;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: var(--primary-500);
+    box-shadow: 0 0 0 4px var(--primary-50);
+    content: "";
+}
+
+.sequence-stage-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 176px), 1fr));
+    align-items: stretch;
+    gap: 0.85rem;
+}
+
+.sequence-stage-card {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    min-height: 190px;
+    flex-direction: column;
+    padding: 1rem;
+    overflow: hidden;
+    border: 1px solid var(--neutral-200);
+    border-radius: var(--radius-md);
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(49, 38, 25, 0.045);
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
+}
+
+.sequence-stage-card::before {
+    position: absolute;
+    top: 0;
+    right: 1rem;
+    left: 1rem;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    background: var(--primary-200);
+    content: "";
+}
+
+.sequence-stage-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--primary-200);
+    box-shadow: var(--shadow-md);
+}
+
+.sequence-stage-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.8rem;
+}
+
+.sequence-stage-index {
+    flex: 0 0 auto;
+    padding: 0.25rem 0.55rem;
+    border-radius: 999px;
+    background: var(--primary-700);
+    color: #fff;
+    font-size: 0.68rem;
+    font-weight: 800;
+    line-height: 1.35;
+}
+
+.sequence-stage-days {
+    color: var(--neutral-600);
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1.4;
+    text-align: right;
+}
+
+.sequence-stage-name {
+    margin-bottom: 0.4rem;
+    color: var(--neutral-900);
+    font-size: 0.94rem;
+    font-weight: 750;
+    line-height: 1.35;
+}
+
+.sequence-stage-description {
+    flex: 1;
+    color: var(--neutral-600);
+    font-size: 0.78rem;
+    line-height: 1.55;
+}
+
+.sequence-stage-count {
+    margin-top: 0.85rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--neutral-100);
+    color: var(--primary-700);
+    font-size: 0.78rem;
+    font-weight: 750;
+    line-height: 1.4;
+}
+
+@media (max-width: 680px) {
+    .sequence-stage-grid {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+        gap: 0.7rem;
+    }
+
+    .sequence-stage-card {
+        min-height: 0;
+        padding: 0.9rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sequence-stage-card {
+        transition: none;
+    }
+
+    .sequence-stage-card:hover {
+        transform: none;
+    }
+}
+
+/* ─── Cobranza: filtros y búsqueda de destinatarios ─── */
+.notification-filter-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.notification-filter-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+}
+
+.notification-filter-options .btn {
+    display: flex;
+    min-width: 0;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 0.6rem 0.7rem;
+    border-radius: var(--radius-md);
+    font-size: 0.8rem;
+    line-height: 1.3;
+    text-align: center;
+    white-space: normal;
+}
+
+.notification-filter-search {
+    display: flex;
+    min-width: 0;
+    align-items: stretch;
+    gap: 0.55rem;
+}
+
+.notification-filter-search .notification-search-input {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid var(--neutral-300);
+    border-radius: var(--radius-md);
+    background: #fff;
+    color: var(--neutral-900);
+    font-family: inherit;
+    font-size: 0.875rem;
+    box-shadow: 0 1px 2px rgba(31, 41, 55, 0.04);
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.notification-filter-search .notification-search-input::placeholder {
+    color: var(--neutral-400);
+    opacity: 1;
+}
+
+.notification-filter-search .notification-search-input:focus {
+    outline: none;
+    border-color: var(--primary-500);
+    box-shadow: 0 0 0 3px rgba(155, 107, 50, 0.14);
+}
+
+.notification-search-button {
+    display: inline-flex;
+    min-width: 5.75rem;
+    min-height: 46px;
+    align-items: center;
+    justify-content: center;
+    padding: 0.7rem 1rem;
+    border-radius: var(--radius-md);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+@media (max-width: 380px) {
+    .notification-filter-search {
+        flex-direction: column;
+    }
+
+    .notification-search-button {
+        width: 100%;
+    }
+}
+
+/* ─── Cobros: encabezado y accesos del dashboard ─── */
+.cobros-dashboard-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1rem;
+}
+
+.cobros-dashboard-header .page-header-left {
+    min-width: 0;
+}
+
+.cobros-dashboard-header .page-title {
+    max-width: 100%;
+    line-height: 1.2;
+}
+
+.cobros-dashboard-header .page-subtitle {
+    max-width: 72ch;
+    line-height: 1.55;
+}
+
+.cobros-dashboard-header .page-actions {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+    align-items: stretch;
+    gap: 0.65rem;
+}
+
+.cobros-dashboard-header .page-actions > .btn {
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    justify-content: center;
+    padding: 0.65rem 0.8rem;
+    line-height: 1.3;
+    text-align: center;
+    white-space: normal;
+}
+
+.cobros-dashboard-header .page-actions > .btn svg {
+    flex: 0 0 auto;
+}

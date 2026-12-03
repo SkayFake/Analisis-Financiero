@@ -488,7 +488,7 @@
                 @endif
 
                 <div class="form-group">
-                    <label class="form-label" for="vendedor-venta">Vendedor de la venta <span class="required">*</span></label>
+                    <label class="form-label" for="vendedor-venta">Vendedor <span class="required">*</span></label>
                     <select id="vendedor-venta" wire:model="vendedor_id" class="form-select" required>
                         <option value="">Seleccione un vendedor activo</option>
                         @foreach($vendedores as $vendedor)

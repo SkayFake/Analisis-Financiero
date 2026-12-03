@@ -259,8 +259,6 @@
 
             {{-- Page Content --}}
             <main class="erp-content" id="contenido" tabindex="-1">
-            @if(config('erp.modo_academico'))<p role="note" class="alert alert-info">Proyecto universitario: utilice únicamente datos ficticios. Comprobantes y simulaciones sin validez fiscal.</p>@endif
-
                 {{-- Flash Messages --}}
                 @if(session('success'))
                     <x-alerta-flash>{{ session('success') }}</x-alerta-flash>
