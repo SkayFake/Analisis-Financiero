@@ -45,7 +45,7 @@ class ClienteController extends Controller
             $query->porZona($request->zona_id);
         }
 
-        $clientes = $query->orderBy('nombre')->paginate(15);
+        $clientes = $query->orderBy('nombre')->paginate(15)->withQueryString();
 
         return view('clientes.index', compact('clientes'));
     }

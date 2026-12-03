@@ -2024,6 +2024,70 @@ a:hover {
 .task-links a:hover { border-color: var(--primary-400); background: var(--primary-50); }
 .table-hint { color: var(--neutral-600); font-size: .75rem; margin-bottom: .5rem; }
 .logout-form { margin-left: .5rem; }
+.relax-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: .55rem;
+    min-height: 40px;
+    padding: .35rem .7rem;
+    border: 1px solid var(--neutral-200);
+    border-radius: var(--radius-full);
+    background: var(--surface-card);
+    color: var(--neutral-700);
+    font: inherit;
+    font-size: .8rem;
+    font-weight: 650;
+    cursor: pointer;
+    transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+.relax-toggle:hover { background: #faf5eb; border-color: var(--primary-300); }
+.relax-toggle-icon { color: var(--primary-700); font-size: 1.05rem; line-height: 1; }
+.relax-switch {
+    display: inline-flex;
+    align-items: center;
+    width: 30px;
+    height: 17px;
+    padding: 2px;
+    border-radius: 999px;
+    background: var(--neutral-300);
+    transition: background var(--transition-fast);
+}
+.relax-switch > span {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 1px 2px #0003;
+    transition: transform var(--transition-fast);
+}
+.relax-switch.is-on { background: var(--primary-700); }
+.relax-switch.is-on > span { transform: translateX(13px); }
+.relax-dialog {
+    width: min(760px, calc(100vw - 2rem));
+    max-width: none;
+    max-height: calc(100dvh - 2rem);
+    padding: 1rem;
+    overflow: auto;
+    border: 1px solid #ffffff30;
+    border-radius: 18px;
+    background: #211f1b;
+    color: #fff;
+    box-shadow: 0 24px 80px #0008;
+}
+.relax-dialog[open] { animation: relax-dialog-in .18s ease-out; }
+.relax-dialog::backdrop { background: #171613c9; backdrop-filter: blur(5px); }
+.relax-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .2rem .15rem .8rem; }
+.relax-eyebrow { margin: 0 0 .2rem; color: #d4b989; font-size: .7rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.relax-dialog-header h2 { margin: 0; color: #fff; font-size: 1.15rem; }
+.relax-close { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid #ffffff30; border-radius: 50%; background: #ffffff12; color: white; font-size: 1.7rem; line-height: 1; cursor: pointer; }
+.relax-close:hover { background: #ffffff28; }
+.relax-video { display: block; width: 100%; max-height: calc(100dvh - 7rem); border-radius: 11px; background: #000; }
+@keyframes relax-dialog-in { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (max-width: 640px) {
+    .relax-toggle { gap: .4rem; padding: .3rem .5rem; font-size: .72rem; }
+    .relax-toggle-icon { display: none; }
+    .relax-dialog { padding: .75rem; border-radius: 14px; }
+}
 @media (max-width: 1024px) {
     #mobile-toggle { display: flex !important; }
     .erp-main.sidebar-collapsed { margin-left: 0; }

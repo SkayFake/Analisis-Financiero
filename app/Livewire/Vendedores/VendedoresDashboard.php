@@ -23,6 +23,11 @@ class VendedoresDashboard extends Component
 {
     use NormalizaDatosSalvador, WithPagination;
 
+    public function paginationView(): string
+    {
+        return 'vendor.pagination.livewire';
+    }
+
     #[Url]
     public $mes = '';
 

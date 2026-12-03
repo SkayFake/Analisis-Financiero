@@ -17,7 +17,7 @@
 </head>
 <body>
     <a class="skip-link" href="#contenido">Saltar al contenido</a>
-    <div class="erp-layout" x-data="{ sidebarCollapsed: false, sidebarMobile: false }" @keydown.escape.window="sidebarMobile = false">
+    <div class="erp-layout" x-data="{ sidebarCollapsed: false, sidebarMobile: false, relaxMode: false }" @keydown.escape.window="sidebarMobile = false">
 
         {{-- ═══════ SIDEBAR ═══════ --}}
         <aside class="sidebar"
@@ -238,6 +238,11 @@
                 </div>
 
                 <div class="header-right">
+                    <button type="button" class="relax-toggle" @click="if (relaxMode) { $refs.relaxDialog.close(); } else { relaxMode = true; $refs.relaxDialog.showModal(); $refs.relaxVideo.play().catch(() => {}); }" :aria-pressed="relaxMode" aria-controls="relax-dialog">
+                        <span class="relax-toggle-icon" aria-hidden="true">☼</span>
+                        <span>Modo relax</span>
+                        <span class="relax-switch" :class="{ 'is-on': relaxMode }" aria-hidden="true"><span></span></span>
+                    </button>
                     {{-- User Menu --}}
                     @auth
                     <div class="header-user">
@@ -271,6 +276,19 @@
                 {{ $slot }}
             </main>
         </div>
+
+        <dialog class="relax-dialog" id="relax-dialog" x-ref="relaxDialog" @cancel.prevent @close="relaxMode = false" aria-labelledby="relax-title">
+            <div class="relax-dialog-header">
+                <div>
+                    <p class="relax-eyebrow">Pausa breve</p>
+                    <h2 id="relax-title">Modo relax</h2>
+                </div>
+                <button type="button" class="relax-close" @click="$refs.relaxDialog.close()" aria-label="Cerrar Modo relax">&times;</button>
+            </div>
+            <video x-ref="relaxVideo" class="relax-video" src="{{ asset('imagenes/arma_maestra.mp4') }}" controls autoplay playsinline preload="auto">
+                Tu navegador no puede reproducir este video.
+            </video>
+        </dialog>
     </div>
 
     {{-- Toast Container --}}
