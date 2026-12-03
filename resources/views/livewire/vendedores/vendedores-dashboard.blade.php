@@ -53,7 +53,16 @@
             @endforelse
             </tbody>
         </table>
-    </div><div class="card-body">{{ $vendedores->links() }}</div></div>
+    </div>
+    @if($vendedores->hasPages())
+        <div class="card-footer" style="padding: 1rem 1.5rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+            <div style="font-size: 0.8125rem; color: var(--neutral-500);">
+                Mostrando {{ $vendedores->firstItem() ?? 0 }} a {{ $vendedores->lastItem() ?? 0 }} de {{ $vendedores->total() }} registros
+            </div>
+            <div>{{ $vendedores->links() }}</div>
+        </div>
+    @endif
+    </div>
     <p style="margin-top:1rem;">Las ventas del mes corresponden a documentos comerciales válidos sin IVA. Los cobros son recibos de créditos atribuidos al responsable al recibirlos. La cartera corresponde a {{ now()->format('d/m/Y H:i') }}, aunque consulte un mes anterior. Los indicadores incluyen vendedores inactivos cuando coinciden con los filtros.</p>
     @if($showModal)
     <div class="modal-overlay" wire:keydown.escape="closeModal">

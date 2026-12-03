@@ -41,7 +41,7 @@ class CreditoController extends Controller
             });
         }
 
-        $creditos = $query->orderByDesc('created_at')->paginate(15);
+        $creditos = $query->orderByDesc('created_at')->paginate(15)->withQueryString();
 
         return view('creditos.index', compact('creditos'));
     }

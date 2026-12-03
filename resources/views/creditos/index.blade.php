@@ -128,8 +128,11 @@
                 </table>
             </div>
         </div>
-        <div class="card-footer">
-            {{ $creditos->links('pagination::bootstrap-5') }}
+        <div class="card-footer" style="padding: 1rem 1.5rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+            <div style="font-size: 0.8125rem; color: var(--neutral-500);">
+                Mostrando {{ $creditos->firstItem() ?? 0 }} a {{ $creditos->lastItem() ?? 0 }} de {{ $creditos->total() }} registros
+            </div>
+            <div>{{ $creditos->links() }}</div>
         </div>
     </div>
 </x-app-layout>

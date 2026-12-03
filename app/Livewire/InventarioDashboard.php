@@ -13,6 +13,11 @@ class InventarioDashboard extends Component
 {
     use WithPagination;
 
+    public function paginationView(): string
+    {
+        return 'vendor.pagination.livewire';
+    }
+
     public $bodega_id = '';
 
     public $buscar = '';
@@ -25,6 +30,11 @@ class InventarioDashboard extends Component
     }
 
     public function updatingBodegaId()
+    {
+        $this->resetPage();
+    }
+
+    public function updatingMostrarAgotados(): void
     {
         $this->resetPage();
     }
