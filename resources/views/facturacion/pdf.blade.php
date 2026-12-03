@@ -16,6 +16,19 @@
         .totals td { padding: 4px; border-bottom: 1px solid #ddd; }
         .totals .bold { font-weight: bold; }
         .footer { clear: both; text-align: center; margin-top: 40px; font-size: 10px; color: #555; }
+        .document-status-note {
+            display: inline-block;
+            max-width: 100%;
+            margin: 0 0 10px;
+            padding: 5px 9px;
+            border: 1px solid #ded8cf;
+            border-radius: 4px;
+            background: #faf8f4;
+            color: #675d52;
+            font-size: 9px;
+            font-weight: normal;
+            line-height: 1.4;
+        }
         
         /* Modificadores para Ticket */
         @if(in_array($venta->tipo_documento, ['TL']))
@@ -26,12 +39,6 @@
     </style>
 </head>
 <body>
-
-    @if($venta->estado_dte === 'local')
-        <p style="text-align: center; font-weight: bold;">DOCUMENTO LOCAL — PROYECTO ACADÉMICO. Sin autorización fiscal.</p>
-    @elseif($venta->estado_dte !== 'procesado')
-        <p style="text-align: center; font-weight: bold;">Estado: {{ strtoupper($venta->estado_dte) }}. Sin autorización fiscal confirmada.</p>
-    @endif
 
     <div class="header">
         <h1>{{ config('app.name') }}</h1>
@@ -48,7 +55,7 @@
         </p>
     </div>
 
-    <p><strong>Vendedor de la venta:</strong> {{ $venta->vendedor?->nombre ?? 'No documentado' }}</p>
+    <p><strong>Vendedor:</strong> {{ $venta->vendedor?->nombre ?? 'No documentado' }}</p>
     @if($venta->cliente)
     <table class="info-table">
         <tr>
@@ -106,8 +113,11 @@
 
     <div class="footer">
         @if($venta->estado_dte === 'local')
-            <p>Registro interno. No transmitido a Hacienda.</p>
-        @else
+            <p class="document-status-note">Documento local de proyecto académico. Sin autorización fiscal y no transmitido a Hacienda.</p>
+        @elseif($venta->estado_dte !== 'procesado')
+            <p class="document-status-note">Estado: {{ strtoupper($venta->estado_dte) }}. Sin autorización fiscal confirmada.</p>
+        @endif
+        @if($venta->estado_dte !== 'local')
             <p>Sello de Recepción MH: {{ $venta->sello_recepcion ?? 'PENDIENTE (Contingencia/Interno)' }}</p>
         @endif
         <p>¡Gracias por su compra!</p>

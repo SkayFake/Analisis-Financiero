@@ -2,7 +2,7 @@
     <x-slot name="title">Dashboard de Cobros y Recuperación</x-slot>
 
     {{-- Encabezado de Página --}}
-    <div class="page-header">
+    <div class="page-header cobros-dashboard-header">
         <div class="page-header-left">
             <h1 class="page-title">Cobros y Recuperación de Cartera</h1>
             <p class="page-subtitle">Monitoreo de morosidad, metas de cobranza y reclasificación de riesgo crediticio.</p>

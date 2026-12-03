@@ -86,7 +86,7 @@
     </div>
 
     {{-- Grid: Control de Destinatarios y Formulario de Envío --}}
-    <div class="grid-2" style="margin-bottom: 2rem; align-items: start;">
+    <div class="grid-2 notification-workspace" style="margin-bottom: 2rem; align-items: start;">
         {{-- Bloque Izquierdo: Selección y Control de Destinatarios --}}
         <div class="card">
             <div class="card-header">
@@ -99,26 +99,26 @@
             </div>
             <div class="card-body">
                 {{-- Filtros de Criterio --}}
-                <form method="GET" action="{{ route('cobros.notificaciones') }}" style="display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1rem;">
-                    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                        <a href="{{ route('cobros.notificaciones', ['criterio' => 'vencidos']) }}" class="btn {{ $criterio === 'vencidos' ? 'btn-primary' : 'btn-secondary' }}" style="font-size: 0.8125rem;">
+                <form method="GET" action="{{ route('cobros.notificaciones') }}" class="notification-filter-form">
+                    <div class="notification-filter-options">
+                        <a href="{{ route('cobros.notificaciones', ['criterio' => 'vencidos']) }}" class="btn {{ $criterio === 'vencidos' ? 'btn-primary' : 'btn-secondary' }}">
                             En Mora
                         </a>
-                        <a href="{{ route('cobros.notificaciones', ['criterio' => 'por_vencer']) }}" class="btn {{ $criterio === 'por_vencer' ? 'btn-primary' : 'btn-secondary' }}" style="font-size: 0.8125rem;">
+                        <a href="{{ route('cobros.notificaciones', ['criterio' => 'por_vencer']) }}" class="btn {{ $criterio === 'por_vencer' ? 'btn-primary' : 'btn-secondary' }}">
                             Por Vencer (Preventivo)
                         </a>
-                        <a href="{{ route('cobros.notificaciones', ['criterio' => 'pendientes']) }}" class="btn {{ $criterio === 'pendientes' ? 'btn-primary' : 'btn-secondary' }}" style="font-size: 0.8125rem;">
+                        <a href="{{ route('cobros.notificaciones', ['criterio' => 'pendientes']) }}" class="btn {{ $criterio === 'pendientes' ? 'btn-primary' : 'btn-secondary' }}">
                             Todos los Saldos
                         </a>
-                        <a href="{{ route('cobros.notificaciones', ['criterio' => 'realizados']) }}" class="btn {{ $criterio === 'realizados' ? 'btn-primary' : 'btn-secondary' }}" style="font-size: 0.8125rem;">
+                        <a href="{{ route('cobros.notificaciones', ['criterio' => 'realizados']) }}" class="btn {{ $criterio === 'realizados' ? 'btn-primary' : 'btn-secondary' }}">
                             Pagos Realizados
                         </a>
                     </div>
 
-                    <div style="display: flex; gap: 0.5rem;">
+                    <div class="notification-filter-search">
                         <input type="hidden" name="criterio" value="{{ $criterio }}">
-                        <input type="text" name="buscar" value="{{ $buscar }}" class="form-control" placeholder="Buscar cliente por nombre, código o DUI...">
-                        <button type="submit" class="btn btn-secondary">Buscar</button>
+                        <input type="text" name="buscar" value="{{ $buscar }}" class="form-control notification-search-input" placeholder="Buscar cliente por nombre, código o DUI...">
+                        <button type="submit" class="btn btn-secondary notification-search-button">Buscar</button>
                     </div>
                 </form>
 
@@ -168,7 +168,7 @@
         </div>
 
         {{-- Bloque Derecho: Formulario de Emisión de Notificación / Llamada --}}
-        <div class="card">
+        <div class="card notification-compose-card">
             <div class="card-header">
                 <div>
                     <h3 class="card-title">2. Emitir Notificación o Registrar Llamada</h3>
@@ -178,7 +178,7 @@
                 </div>
             </div>
             <div class="card-body">
-                <form method="POST" action="{{ route('cobros.notificaciones.enviar') }}" id="formNotificacion">
+                <form method="POST" action="{{ route('cobros.notificaciones.enviar') }}" id="formNotificacion" class="notification-compose-form">
                     @csrf
                     <input type="hidden" name="cliente_id" id="inputClienteId" required>
                     <input type="hidden" name="credito_id" id="inputCreditoId">
@@ -190,7 +190,7 @@
                         <div style="font-size: 0.8125rem; color: var(--primary-700);" id="lblClienteDetalle"></div>
                     </div>
 
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                    <div class="notification-form-grid">
                         <div>
                             <label class="form-label">Canal de Contacto</label>
                             <select name="canal" id="selectCanal" class="form-control" required onchange="cambiarCanal(this.value)">
@@ -212,7 +212,7 @@
                         </div>
                     </div>
 
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                    <div class="notification-form-grid">
                         <div>
                             <label class="form-label" id="lblDestinatario">Correo o Teléfono de Destino</label>
                             <input type="text" name="destinatario_contacto" id="inputDestinatario" class="form-control" required placeholder="correo@ejemplo.com o 7000-0000">
@@ -231,22 +231,22 @@
                         </div>
                     </div>
 
-                    <div style="margin-bottom: 1rem;">
+                    <div class="notification-form-field">
                         <label class="form-label">Asunto / Título del Mensaje</label>
                         <input type="text" name="asunto" id="inputAsunto" class="form-control" required placeholder="Ej: Recordatorio oficial de cobro...">
                     </div>
 
-                    <div style="margin-bottom: 1rem;">
+                    <div class="notification-form-field">
                         <label class="form-label">Mensaje o Guion de Llamada</label>
                         <textarea name="mensaje" id="textMensaje" rows="4" class="form-control" required placeholder="Redacte el mensaje de notificación o las notas/guion de la llamada realizada..."></textarea>
                     </div>
 
                     {{-- Control de Respuesta Inmediata (especialmente para llamadas) --}}
-                    <div style="background: var(--neutral-50); border: 1px solid var(--neutral-200); border-radius: var(--radius-md); padding: 1rem; margin-bottom: 1.25rem;">
-                        <div style="font-size: 0.8125rem; font-weight: 700; color: var(--neutral-800); margin-bottom: 0.5rem;">
+                    <div class="notification-response-panel">
+                        <div class="notification-response-heading">
                             ¿El cliente respondió en esta llamada o gestión? (Control de Respuesta)
                         </div>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                        <div class="notification-response-grid">
                             <div>
                                 <label class="form-label">Estado de Respuesta del Cliente</label>
                                 <select name="estado_respuesta" id="selectRespuestaInmediata" class="form-control" onchange="togglePromesa(this.value)">
@@ -262,7 +262,7 @@
                             </div>
 
                             <div id="boxPromesa" style="display: none;">
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                                <div class="notification-promise-fields">
                                     <div>
                                         <label class="form-label">Fecha Compromiso</label>
                                         <input type="date" name="fecha_compromiso" id="inputFechaCompromiso" class="form-control" min="{{ date('Y-m-d') }}">
@@ -275,13 +275,13 @@
                             </div>
                         </div>
 
-                        <div style="margin-top: 0.75rem;">
+                        <div class="notification-form-field notification-observation-field">
                             <label class="form-label">Observaciones de lo manifestado por el cliente</label>
                             <input type="text" name="notas_respuesta" class="form-control" placeholder="Notas sobre la respuesta, justificación dada por el cliente o acuerdos verbales...">
                         </div>
                     </div>
 
-                    <div style="display: flex; justify-content: flex-end;">
+                    <div class="notification-submit-row">
                         <button type="submit" class="btn btn-primary" id="btnEnviarNotificacion">
                             Enviar Notificación / Guardar Gestión
                         </button>
